@@ -5,8 +5,9 @@
 | Consumer question | Draft obligation / source | Assembly and evidence limits |
 | --- | --- | --- |
 | Can the App Store app offer a command-line scan? | `buildhunter.current.application/sandboxed_cli_access`: its executable dispatches `--cli` through the existing Rust CLI after acquiring directory scopes. | The app host owns the panel, stored bookmarks, and scope lifetime. A separately launched inherited helper is not used. |
+| How does the sandboxed CLI interpret paths? | It requires absolute scan and profile paths, and reports missing/relative paths before requesting a folder. | macOS changes cwd to the app container on launch; callers can pass `"$PWD"` explicitly. The standalone CLI retains its current-directory default. |
 | Can a scan or profile write outside user-granted folders? | Scan grants are read-only; profile output parent folders require writable grants. Access failure prevents the CLI run. | App Sandbox and any other OS privacy rules remain in force; a bookmark does not grant unrelated protected access. |
-| What is established? | Existing CLI tests and a signed app invocation provide separate evidence. | A successful help command does not prove panel interaction, bookmark persistence, App Store acceptance, or results on every filesystem. |
+| What is established? | CLI tests, a signed app invocation, and external read/write bookmark reuse provide separate evidence. | These local checks do not establish App Store acceptance or results on every filesystem. |
 
 ## Filename-suffix project markers — draft
 

@@ -32,7 +32,7 @@ pub mod client_scan;
 #[cfg(target_os = "macos")]
 #[unsafe(no_mangle)]
 pub extern "C" fn bh_cli_run() {
-    cli::run(std::env::args_os().skip(2));
+    cli::run_sandboxed(std::env::args_os().skip(2));
 }
 
 /// Validate the application's CLI arguments before requesting sandbox access.

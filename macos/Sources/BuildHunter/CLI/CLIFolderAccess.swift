@@ -11,6 +11,7 @@ enum CLIFolderAccess {
 
     enum Plan: Equatable {
         case direct
+        case invalid(String)
         case folders([Request])
     }
 
@@ -18,7 +19,7 @@ enum CLIFolderAccess {
 
     /// The Rust parser remains authoritative. Invalid or non-scanning commands
     /// go straight to Rust so that they do not trigger a filesystem dialog.
-    static func plan(arguments: [String], workingDirectory: URL) -> Plan {
+    static func plan(arguments: [String]) -> Plan {
         var root: String?
         var outputs: [String] = []
         var index = 0
@@ -43,13 +44,16 @@ enum CLIFolderAccess {
             }
             index += 1
         }
-        func absolute(_ path: String) -> URL {
-            URL(fileURLWithPath: path, relativeTo: workingDirectory).standardizedFileURL
+        guard let root, root.hasPrefix("/") else {
+            return .invalid("BuildHunter: sandboxed CLI requires an absolute scan path. Use \"$PWD\" for the current directory.")
         }
-        let target = absolute(root ?? ".")
+        guard outputs.allSatisfy({ $0.hasPrefix("/") }) else {
+            return .invalid("BuildHunter: sandboxed CLI requires absolute profile output paths.")
+        }
+        let target = URL(fileURLWithPath: root).standardizedFileURL
         var requests = [Request(folder: target, writable: false)]
         for output in outputs {
-            let folder = absolute(output).deletingLastPathComponent()
+            let folder = URL(fileURLWithPath: output).standardizedFileURL.deletingLastPathComponent()
             if contains(requests[0].folder, folder) {
                 requests[0].writable = true
             } else if !requests.contains(where: { $0.folder.path == folder.path && $0.writable }) {
@@ -66,10 +70,16 @@ enum CLIFolderAccess {
     }
 
     static func run(arguments: [String], body: () -> Void) -> Bool {
-        let directory = URL(fileURLWithPath: FileManager.default.currentDirectoryPath, isDirectory: true)
-        guard case .folders(let requests) = plan(arguments: arguments, workingDirectory: directory) else {
+        let requests: [Request]
+        switch plan(arguments: arguments) {
+        case .direct:
             body()
             return true
+        case .invalid(let message):
+            fputs(message + "\n", stderr)
+            return false
+        case .folders(let folders):
+            requests = folders
         }
         var scopes: [URL] = []
         defer { scopes.reversed().forEach { $0.stopAccessingSecurityScopedResource() } }

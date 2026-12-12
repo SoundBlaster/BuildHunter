@@ -30,6 +30,9 @@ The first scan opens a macOS folder picker. Select the requested folder or a
 parent to allow access; BuildHunter remembers the permission for later CLI
 and agent runs. Scanning requests read-only access. When using `--profile` or
 `--profile-rules`, choose a folder with write access for the output as well.
+The sandboxed CLI requires absolute scan and profile paths because macOS changes
+the working directory when launching a sandboxed app. Use `"$PWD"` to scan the
+current shell directory.
 The CLI uses the built-in rules; user templates and the paid catalog are
 available in the app.
 

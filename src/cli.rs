@@ -123,16 +123,21 @@ fn print_filter_catalog(json: bool, catalog: &CatalogSnapshot) {
 /// Run the CLI in a dedicated process. Invalid arguments and scan failures
 /// terminate that process with the CLI's usual exit status.
 pub fn run(arguments: impl Iterator<Item = OsString>) {
-    run_mode(arguments, false);
+    run_mode(arguments, false, false);
+}
+
+/// Run from the sandboxed application executable, whose launcher resets cwd.
+pub fn run_sandboxed(arguments: impl Iterator<Item = OsString>) {
+    run_mode(arguments, false, true);
 }
 
 /// Validate arguments without scanning. Invalid arguments terminate the CLI
 /// process exactly as they do in `run`; help and filter listing need no scope.
 pub fn needs_folder_access(arguments: impl Iterator<Item = OsString>) -> bool {
-    run_mode(arguments, true)
+    run_mode(arguments, true, true)
 }
 
-fn run_mode(arguments: impl Iterator<Item = OsString>, preflight: bool) -> bool {
+fn run_mode(arguments: impl Iterator<Item = OsString>, preflight: bool, sandboxed: bool) -> bool {
     let available = CatalogSnapshot::basic(ClientProfile::CliV1, &[]).unwrap_or_else(|error| {
         eprintln!("Invalid bundled catalog: {error}");
         process::exit(1);
@@ -153,8 +158,13 @@ fn run_mode(arguments: impl Iterator<Item = OsString>, preflight: bool) -> bool 
                 if preflight {
                     return false;
                 }
+                let paths = if sandboxed {
+                    "Use absolute paths for PATH and profile files; use \"$PWD\" for the current directory."
+                } else {
+                    "Default PATH: current directory."
+                };
                 println!(
-                    "build-hunter [PATH] [--language all|swift|rust|python] [--exclude ID[,ID...]] [--list-filters] [--json] [--apparent] [--include-envs] [--profile FILE] [--profile-rules FILE]\n\nRead-only recursive scan. Default PATH: current directory.\nSizes: allocated bytes on Unix; apparent bytes on other platforms.\nSymlinks, .git and virtual environments are skipped by default.\nNested artifacts are listed but counted once in total.\n--profile FILE saves throughput counters and rates as JSON; FILE must not exist.\n--profile-rules FILE saves opt-in per-rule counters and wall timings as JSON; FILE must not exist.\nMeasured bytes/s describes metadata sizing, not disk reads.\nExclusions select recognized roots; nested artifacts remain discoverable.\nHard links are counted per pathname; sizes are not guaranteed reclaimable space.\nRust custom target directories and global caches are not auto-discovered."
+                    "build-hunter [PATH] [--language all|swift|rust|python] [--exclude ID[,ID...]] [--list-filters] [--json] [--apparent] [--include-envs] [--profile FILE] [--profile-rules FILE]\n\nRead-only recursive scan. {paths}\nSizes: allocated bytes on Unix; apparent bytes on other platforms.\nSymlinks, .git and virtual environments are skipped by default.\nNested artifacts are listed but counted once in total.\n--profile FILE saves throughput counters and rates as JSON; FILE must not exist.\n--profile-rules FILE saves opt-in per-rule counters and wall timings as JSON; FILE must not exist.\nMeasured bytes/s describes metadata sizing, not disk reads.\nExclusions select recognized roots; nested artifacts remain discoverable.\nHard links are counted per pathname; sizes are not guaranteed reclaimable space.\nRust custom target directories and global caches are not auto-discovered."
                 );
                 return false;
             }

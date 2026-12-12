@@ -9,19 +9,19 @@ struct CLIFolderAccessTests {
 
     @Test("Scanning selects its root and does not request write access")
     func readOnlyRoot() {
-        #expect(CLIFolderAccess.plan(arguments: ["App", "--json"], workingDirectory: cwd) ==
+        #expect(CLIFolderAccess.plan(arguments: [cwd.appendingPathComponent("App").path, "--json"]) ==
             .folders([.init(folder: cwd.appendingPathComponent("App"), writable: false)]))
     }
 
     @Test("Profile output inside a scan requests one writable scope")
     func profileInsideRoot() {
-        #expect(CLIFolderAccess.plan(arguments: ["App", "--profile", "App/profile.json"], workingDirectory: cwd) ==
+        #expect(CLIFolderAccess.plan(arguments: [cwd.appendingPathComponent("App").path, "--profile", cwd.appendingPathComponent("App/profile.json").path]) ==
             .folders([.init(folder: cwd.appendingPathComponent("App"), writable: true)]))
     }
 
     @Test("An external profile output needs its own writable folder")
     func profileOutsideRoot() {
-        #expect(CLIFolderAccess.plan(arguments: ["App", "--profile-rules", "../metrics/result.json"], workingDirectory: cwd) ==
+        #expect(CLIFolderAccess.plan(arguments: [cwd.appendingPathComponent("App").path, "--profile-rules", "/Users/example/metrics/result.json"]) ==
             .folders([.init(folder: cwd.appendingPathComponent("App"), writable: false),
                       .init(folder: URL(fileURLWithPath: "/Users/example/metrics", isDirectory: true), writable: true)]))
     }
@@ -29,7 +29,17 @@ struct CLIFolderAccessTests {
     @Test("Help and invalid commands do not ask for access")
     func commandsWithoutScan() {
         for args in [["--help"], ["--list-filters", "--json"], ["--profile"], ["--unknown"], ["a", "b"]] {
-            #expect(CLIFolderAccess.plan(arguments: args, workingDirectory: cwd) == .direct)
+            #expect(CLIFolderAccess.plan(arguments: args) == .direct)
+        }
+    }
+
+    @Test("Sandboxed scans and profile outputs require absolute paths")
+    func relativePathsAreRejected() {
+        for args in [[], ["--json"], ["."], ["App"], ["/Users/example/App", "--profile", "profile.json"]] {
+            guard case .invalid = CLIFolderAccess.plan(arguments: args) else {
+                Issue.record("Expected an actionable path error for \(args)")
+                continue
+            }
         }
     }
 
