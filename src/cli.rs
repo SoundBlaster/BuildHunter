@@ -123,6 +123,16 @@ fn print_filter_catalog(json: bool, catalog: &CatalogSnapshot) {
 /// Run the CLI in a dedicated process. Invalid arguments and scan failures
 /// terminate that process with the CLI's usual exit status.
 pub fn run(arguments: impl Iterator<Item = OsString>) {
+    run_mode(arguments, false);
+}
+
+/// Validate arguments without scanning. Invalid arguments terminate the CLI
+/// process exactly as they do in `run`; help and filter listing need no scope.
+pub fn needs_folder_access(arguments: impl Iterator<Item = OsString>) -> bool {
+    run_mode(arguments, true)
+}
+
+fn run_mode(arguments: impl Iterator<Item = OsString>, preflight: bool) -> bool {
     let available = CatalogSnapshot::basic(ClientProfile::CliV1, &[]).unwrap_or_else(|error| {
         eprintln!("Invalid bundled catalog: {error}");
         process::exit(1);
@@ -140,10 +150,13 @@ pub fn run(arguments: impl Iterator<Item = OsString>) {
     while let Some(arg) = args.next() {
         match arg.to_str() {
             Some("--help" | "-h") => {
+                if preflight {
+                    return false;
+                }
                 println!(
                     "build-hunter [PATH] [--language all|swift|rust|python] [--exclude ID[,ID...]] [--list-filters] [--json] [--apparent] [--include-envs] [--profile FILE] [--profile-rules FILE]\n\nRead-only recursive scan. Default PATH: current directory.\nSizes: allocated bytes on Unix; apparent bytes on other platforms.\nSymlinks, .git and virtual environments are skipped by default.\nNested artifacts are listed but counted once in total.\n--profile FILE saves throughput counters and rates as JSON; FILE must not exist.\n--profile-rules FILE saves opt-in per-rule counters and wall timings as JSON; FILE must not exist.\nMeasured bytes/s describes metadata sizing, not disk reads.\nExclusions select recognized roots; nested artifacts remain discoverable.\nHard links are counted per pathname; sizes are not guaranteed reclaimable space.\nRust custom target directories and global caches are not auto-discovered."
                 );
-                return;
+                return false;
             }
             Some("--list-filters") => list_filters = true,
             Some("--exclude") => {
@@ -226,8 +239,13 @@ pub fn run(arguments: impl Iterator<Item = OsString>) {
         process::exit(2);
     }
     if list_filters {
-        print_filter_catalog(json, &available);
-        return;
+        if !preflight {
+            print_filter_catalog(json, &available);
+        }
+        return false;
+    }
+    if preflight {
+        return true;
     }
     // Root canonicalization and profile preflight can encounter evicted objects
     // before the scanner installs its own per-thread protection.
@@ -466,6 +484,7 @@ pub fn run(arguments: impl Iterator<Item = OsString>) {
     ) {
         process::exit(1);
     }
+    false
 }
 
 #[cfg(test)]
@@ -478,6 +497,43 @@ mod tests {
     #[test]
     fn escapes_json() {
         assert_eq!(quoted("a\n\"\\"), "\"a\\u000a\\\"\\\\\"");
+    }
+
+    #[test]
+    fn preflight_skips_help_and_filter_listing() {
+        for args in [["--help"], ["--list-filters"]] {
+            assert!(!needs_folder_access(args.into_iter().map(OsString::from)));
+        }
+        assert!(needs_folder_access(
+            ["--json", "/tmp/example"].into_iter().map(OsString::from)
+        ));
+    }
+
+    #[test]
+    fn preflight_rejects_invalid_filters_before_folder_access() {
+        const CHILD: &str = "BUILDHUNTER_PREFLIGHT_TEST";
+        if let Ok(case) = env::var(CHILD) {
+            let args: Vec<OsString> = if case == "language" {
+                vec!["--language".into(), "invalid".into()]
+            } else {
+                vec!["--exclude=unknown".into()]
+            };
+            needs_folder_access(args.into_iter());
+            panic!("invalid filter was accepted");
+        }
+        for case in ["language", "exclude"] {
+            let output = process::Command::new(env::current_exe().unwrap())
+                .args([
+                    "--exact",
+                    "cli::tests::preflight_rejects_invalid_filters_before_folder_access",
+                    "--nocapture",
+                ])
+                .env(CHILD, case)
+                .output()
+                .unwrap();
+            assert_eq!(output.status.code(), Some(2), "{case}: {output:?}");
+            assert!(!output.stderr.is_empty(), "{case}: missing error message");
+        }
     }
 
     #[test]

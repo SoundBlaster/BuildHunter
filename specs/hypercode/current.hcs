@@ -14,7 +14,7 @@ MacApplication:
   boundary_spec: "buildhunter.current.application"
 CommandLineAccess:
   source: "macos/Sources/BuildHunter/CLI/BuildHunterEntryPoint.swift, macos/Sources/BuildHunter/CLI/CLIFolderAccess.swift"
-  implementation: "app executable dispatches --cli to the shared Rust CLI; sandbox scopes are selected and persisted by the macOS host"
+  implementation: "app executable validates CLI arguments in the shared Rust parser before the macOS host selects and persists sandbox scopes"
   folded_into: "buildhunter.current.application"
 WindowSession:
   source: "macos/Sources/BuildHunter/Scanning/WindowScanModel.swift"

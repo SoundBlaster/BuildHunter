@@ -93,7 +93,7 @@ constraints:
     options and process exit codes belong to this adapter, not generic traversal. JSON schema 3 retains catalog metadata and adds symlink entry type, null unmeasured bytes and an unmeasured-link count; GUI exports freeze the same identity with the selected report. Legacy/mock exports without metadata or links retain schema 1.
 - id: sandboxed_cli_access
   level: MUST
-  statement: The macOS app executable dispatches --cli to the shared CLI after acquiring security-scoped access for the requested root. It may reuse a persisted bookmark covering the root or request a directory through the system panel. Scan-only grants are read-only; profile output folders require writable grants. Keep scopes active until the CLI returns, and fail without scanning when access is cancelled or a selected folder does not cover the request. Help and non-scanning commands require no access prompt. This scope does not grant access to other protected resources and does not establish App Store acceptance.
+  statement: The macOS app executable validates CLI arguments in the shared Rust parser before requesting access, then dispatches --cli after acquiring security-scoped access for the requested root. It may reuse a persisted bookmark covering the root or request a directory through the system panel. Scan-only grants are read-only; profile output folders require writable grants. Keep scopes active until the CLI returns, and fail without scanning when access is cancelled or a selected folder does not cover the request. Invalid filter arguments, help and non-scanning commands require no access prompt. This scope does not grant access to other protected resources and does not establish App Store acceptance.
 effects:
   sideEffects:
   - id: user_export

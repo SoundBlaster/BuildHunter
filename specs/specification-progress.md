@@ -6,33 +6,37 @@ The `CommandLine` role now shares `src/cli.rs` between the standalone Rust
 binary and the app executable's `--cli` entry. `CommandLineAccess` is folded
 into `buildhunter.current.application`: the host obtains and retains
 security-scoped directory bookmarks, requests read-only access for scans and
-writable access for profile outputs, and passes control to the same CLI.
+writable access for profile outputs, and passes control to the same CLI. The
+same Rust parser validates arguments before any access prompt.
 The new `sandboxed_cli_access` claim describes this draft assembly; it does
 not claim App Store acceptance or change scanner/catalog ownership.
 
 Baseline: public main `0f36eb7` (the pre-existing Xcode scheme and
-`Localizable.xcstrings` edits are excluded). Rust tests: 107 passed with the
+`Localizable.xcstrings` edits are excluded from the commit). Rust tests: 109 passed with the
 existing advisory timing case filtered; CLI integration and migration suites:
 16 and 3 passed. Five Swift access-planning tests passed in an isolated
 SwiftPM harness. A signed Debug app completed `--cli --help` and
-`--list-filters --json`; a separate signed sandbox probe restored a bookmark
-for a fixture inside its own container across launches. The latter does not
-test an external directory or the picker. Xcode built the app, while its test
+`--list-filters --json`; an external fixture scan and repeat after process
+exit succeeded with a saved bookmark. Invalid language and exclusion arguments
+exited with status 2 without requesting access. A separate signed sandbox probe
+restored a bookmark for a fixture inside its own container across launches.
+The writable profile picker remains unverified. Xcode built the app with
+pre-existing local localization edits, while its test
 runner failed to connect before executing tests. SpecPM reported zero errors
 and four baseline platform warnings. Hypercode CLI was unavailable; changed
 maps were not structurally validated. All older runtime receipts remain
 historical and do not establish the new CLI flow.
 
 Source SHA-256: `src/cli.rs`
-`afd4849d0c3be11c9dc9e10aa7063856140aca810fee48fc12262376e29c6db2`;
+`27351ef209bf06eaa3879d31793bb990f5e01e6f7382ac66fadcdd1ae3920d01`;
 `CLIFolderAccess.swift`
 `df234733842ebc11f2f2d95922c74f2c7ac2af90437aff4e3cb31e20cebd5d93`;
 `BuildHunterEntryPoint.swift`
-`e4b5bf3722433fddacc845fc13f3b6a8ae3639bacbdd09f5b17c500c50388a4e`;
+`11bb26c26a73ce7f66fa30e7639c900c529dfe6867c7a762186a62ed438c91ab`;
 access tests `018ea155611ea03b99e1c25fdccd30e80b34fef9934300fdac2d57403e7a88fe`.
 Current HC/HCS SHA-256:
 `280c9741dceb58fc769c4a48a498450ab2d15baf446b7b393698c8eb7edef686` /
-`60b06b43bf6343b1aee151bae1a195a03755e7f01303dfc7b8d3138213b0570c`.
+`82781f8729c4e41a3bf1eedac8fc9178e9f57571a17b0ea2c342565bd956e4e2`.
 
 ## Application icon refresh — 2026-11-22
 
