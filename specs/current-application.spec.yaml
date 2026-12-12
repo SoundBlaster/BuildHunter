@@ -16,7 +16,7 @@ scope:
   excludes:
   - Full Charts geometry/animation conformance.
   - Store publishing, licensing enforcement or commercial plugins.
-  - Persistent target restoration, index, LLM or background maintenance.
+  - Automatic GUI target restoration, index, LLM or background maintenance.
 provides:
   capabilities:
   - id: buildhunter.current.application
@@ -91,6 +91,9 @@ constraints:
   level: MUST
   statement: CLI JSON formats paths lossily and lists nested findings while summing only outer roots; language/exclusion/environment
     options and process exit codes belong to this adapter, not generic traversal. JSON schema 3 retains catalog metadata and adds symlink entry type, null unmeasured bytes and an unmeasured-link count; GUI exports freeze the same identity with the selected report. Legacy/mock exports without metadata or links retain schema 1.
+- id: sandboxed_cli_access
+  level: MUST
+  statement: The macOS app executable dispatches --cli to the shared CLI after acquiring security-scoped access for the requested root. It may reuse a persisted bookmark covering the root or request a directory through the system panel. Scan-only grants are read-only; profile output folders require writable grants. Keep scopes active until the CLI returns, and fail without scanning when access is cancelled or a selected folder does not cover the request. Help and non-scanning commands require no access prompt. This scope does not grant access to other protected resources and does not establish App Store acceptance.
 effects:
   sideEffects:
   - id: user_export
@@ -190,7 +193,7 @@ evidence:
   - scope
 - id: source_10
   kind: source
-  path: src/main.rs
+  path: src/cli.rs
   supports:
   - scope
   - constraints.effects_scope
@@ -200,6 +203,10 @@ evidence:
   path: src/profile_report.rs
   supports:
   - scope
+- id: cli_access_source
+  kind: source
+  path: macos/Sources/BuildHunter/CLI/CLIFolderAccess.swift
+  supports: [constraints.sandboxed_cli_access]
 - id: test_source_0
   kind: test
   path: macos/Tests/BuildHunterTests/WindowScanModelTests.swift
@@ -220,6 +227,7 @@ provenance:
   - R4 adds catalog/diagnostic ownership and action-safety prefixes to the current report; rescan clears all three. Metadata/exclusions/rows are captured together before opening export UI. Source/run identities and execution limits are in validation/r4-client-cutover-20261023.
   - R7 introduces the separately described buildhunter.current.templates boundary. Reports now retain optional package version metadata, and admitted target descriptors update Search settings while unknown exclusions remain persisted. Current identities/evidence are in validation/user-templates-20261025.
   - Recovered descriptive constraints from pinned source, not runtime conformance or owner acceptance.
+  - Sandbox CLI access is a draft description; earlier CLI and GUI execution receipts predate this integration.
   - Source baseline 48badf9e097783505151dd47fbafe290f0af25e2; per-file hashes, dirty exclusion and map identities
     are in specs/evidence/modules-20261013/source-identity.json.
   - Claim origin, review state, assembly obligations and unresolved decisions are in specs/claim-matrix.md.
@@ -243,6 +251,9 @@ implementationBindings:
     - macos/Sources/BuildHunter/Scanning/ArtifactDiagramModel.swift
     - macos/Sources/BuildHunter/Domain/ArtifactSunburst.swift
     - src/main.rs
+    - src/cli.rs
+    - macos/Sources/BuildHunter/CLI/BuildHunterEntryPoint.swift
+    - macos/Sources/BuildHunter/CLI/CLIFolderAccess.swift
     - macos/Sources/BuildHunter/UI/ScanProfilePanel.swift
     - src/profile_report.rs
     border:

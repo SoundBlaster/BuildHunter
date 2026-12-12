@@ -15,7 +15,6 @@ import BuildHunterEditionUI
 }
 #endif
 
-@main
 struct BuildHunterApp: App {
     @NSApplicationDelegateAdaptor(TemplateApplicationDelegate.self) private var templateDelegate
     @State private var windows = ScanWindowStore()
