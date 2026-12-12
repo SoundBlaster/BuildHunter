@@ -4,6 +4,11 @@
 #include <stddef.h>
 #include <stdint.h>
 
+/* Runs the shared CLI after the host has acquired its security scope. */
+void bh_cli_run(void);
+/* Validates CLI arguments; errors exit with the ordinary CLI status. */
+uint8_t bh_cli_needs_folder_access(void);
+
 typedef struct BHCandidateFacts {
     const uint8_t *node_name;
     size_t node_name_len;

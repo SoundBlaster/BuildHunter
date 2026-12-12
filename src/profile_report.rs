@@ -1,4 +1,4 @@
-use build_hunter::{PROFILE_INTERVAL, ResourceHistory, ScanProfileSample};
+use crate::{PROFILE_INTERVAL, ResourceHistory, ScanProfileSample};
 use std::collections::VecDeque;
 
 const CAPACITY: usize = 4096;
@@ -73,9 +73,9 @@ impl ProfileReport {
             .map_or_else(|| "null".to_owned(), serde_json::Value::to_string);
         format!(
             "{{\"schema_version\":1,\"root\":{},\"status\":{},\"size_mode\":{},\"sample_interval_ms\":{},\"first_finding_elapsed_us\":{},\"truncated_samples\":{},\"pending_truncated_samples\":{},\"scan_budgets\":{},\"average_entries_per_second\":{},\"average_measured_bytes_per_second\":{},\"peak_entries_per_second\":{},\"peak_measured_bytes_per_second\":{},\"resources\":{},\"samples\":[{}]}}\n",
-            crate::quoted(root),
-            crate::quoted(status),
-            crate::quoted(size_mode),
+            super::quoted(root),
+            super::quoted(status),
+            super::quoted(size_mode),
             PROFILE_INTERVAL.as_millis(),
             self.first_finding_us
                 .map_or_else(|| "null".to_owned(), |value| value.to_string()),

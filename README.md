@@ -20,4 +20,20 @@ Prefer the terminal, or want to give your coding agent a way to inspect disk usa
 /Applications/BuildHunter.app/Contents/MacOS/build-hunter ~/Development --json
 ```
 
+Builds with sandboxed CLI support use the application's executable instead:
+
+```sh
+/Applications/BuildHunter.app/Contents/MacOS/BuildHunter --cli ~/Development --json
+```
+
+The first scan opens a macOS folder picker. Select the requested folder or a
+parent to allow access; BuildHunter remembers the permission for later CLI
+and agent runs. Scanning requests read-only access. When using `--profile` or
+`--profile-rules`, choose a folder with write access for the output as well.
+The sandboxed CLI requires absolute scan and profile paths because macOS changes
+the working directory when launching a sandboxed app. Use `"$PWD"` to scan the
+current shell directory.
+The CLI uses the built-in rules; user templates and the paid catalog are
+available in the app.
+
 [Technical reference](docs/reference.md) · [Scan rules](docs/search-settings.md) · [User templates](docs/user-templates.md) · [License](LICENSE)

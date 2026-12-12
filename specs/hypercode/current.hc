@@ -2,6 +2,7 @@ BuildHunterRuntime
   Clients
     CommandLine
     MacApplication
+      CommandLineAccess
       WindowSession
       ReportPresentation
         LiveMetricRendering

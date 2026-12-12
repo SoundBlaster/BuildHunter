@@ -24,7 +24,24 @@ use std::{
 
 pub mod catalog;
 pub mod catalog_bridge;
+pub mod cli;
 pub mod client_scan;
+
+/// Run the normal CLI in an application process after the macOS host has
+/// acquired any required sandbox access. The first argument is `--cli`.
+#[cfg(target_os = "macos")]
+#[unsafe(no_mangle)]
+pub extern "C" fn bh_cli_run() {
+    cli::run_sandboxed(std::env::args_os().skip(2));
+}
+
+/// Validate the application's CLI arguments before requesting sandbox access.
+/// Invalid CLI arguments terminate the process with the ordinary CLI status.
+#[cfg(target_os = "macos")]
+#[unsafe(no_mangle)]
+pub extern "C" fn bh_cli_needs_folder_access() -> u8 {
+    u8::from(cli::needs_folder_access(std::env::args_os().skip(2)))
+}
 mod policy_table;
 mod profile;
 pub use profile::{PROFILE_INTERVAL, ScanProfileSample};
