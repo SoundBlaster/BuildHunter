@@ -1811,6 +1811,19 @@ The pure Rifle policy adapter does not acquire filesystem facts. Historical R2/R
 receipts and the frozen migration corpus remain intact; tests identify the one
 intentional expectation change. See `validation/relative-path-markers-20261106`.
 
+## Command-line Help — 2026-12-13
+
+The native Help book now documents the App Store and GitHub CLI entry points,
+folder access, JSON output and the built-in-rule limitation. This is a
+documentation change within `buildhunter.current.application`; scan, profile,
+bookmark and assembly contracts are unchanged. The HTML navigation and both
+command examples were checked, and the Debug app build generated both Help index
+formats and bundled the updated HTML. Search in Help Viewer was not exercised.
+`make specpm-validate` passed with zero
+errors and four existing platform warnings. Source SHA-256:
+`186c57ecf709e8ad08cfa3867f831063b04dac38a02ecd8eba2354410baf6c6d`
+(`macos/Resources/BuildHunter.help/Contents/Resources/en.lproj/index.html`).
+
 ## Template writing help — 2026-11-15
 
 The shared macOS asset catalog gains framework and tool icons. These are
