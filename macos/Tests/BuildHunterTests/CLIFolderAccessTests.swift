@@ -9,6 +9,8 @@ struct CLIFolderAccessTests {
 
     @Test("Scanning selects its root and does not request write access")
     func readOnlyRoot() {
+        #expect(CLIFolderAccess.plan(arguments: ["--git", cwd.path, "--json"]) ==
+            CLIFolderAccess.plan(arguments: [cwd.path, "--json"]))
         #expect(CLIFolderAccess.plan(arguments: [cwd.appendingPathComponent("App").path, "--json"]) ==
             .folders([.init(folder: cwd.appendingPathComponent("App"), writable: false)]))
     }

@@ -1,10 +1,79 @@
+import AppKit
 import Foundation
+import SwiftUI
 import Testing
 @testable import BuildHunter
 
 @Suite("Window scan lifecycle")
 @MainActor
 struct WindowScanModelTests {
+    @Test("Git scans keep real parent IDs through the bridge, diagram and report export")
+    func gitInventory() async throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: "Git-\(UUID().uuidString)")
+        let store = root.appending(path: "App/.git")
+        let pack = store.appending(path: "objects/pack")
+        try FileManager.default.createDirectory(at: pack, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: store.appending(path: "refs"), withIntermediateDirectories: true)
+        try Data("ref: refs/heads/main\n".utf8).write(to: store.appending(path: "HEAD"))
+        try Data(repeating: 1, count: 8192).write(to: pack.appending(path: "data.pack"))
+        let model = WindowScanModel()
+        model.selectGitStorage(true)
+        model.accept(target: root)
+        await model.waitForCurrentScan()
+        #expect(model.phase == .completed)
+        let rows = model.rows
+        let repo = try #require(rows.first { $0.isRepository })
+        #expect(repo.relativePath == "App")
+        #expect(repo.gitParentID == nil)
+        let directory = try #require(rows.first { $0.scannerKind == "git-directory" })
+        #expect(directory.gitParentID == repo.id)
+        let packFile = try #require(rows.first { $0.scannerKind == "pack-file" })
+        #expect(rows.first { $0.id == packFile.gitParentID }?.relativePath == "App/.git/objects/pack")
+        let bytes = try #require(ScanReportExport.bytes(of: repo.size))
+        let diagram = ArtifactSunburstSnapshot(rows: rows)
+        #expect(diagram.root.bytes == Double(bytes))
+        #expect(diagram.nodes["App/.git"]?.bytes == Double(ScanReportExport.bytes(of: directory.size) ?? -1))
+        let measuring = rows.map { row in var copy = row; copy.size = .measuring; return copy }
+        let updated = ArtifactSunburstSnapshot(rows: rows, updating: .init(rows: measuring), previousSizes: measuring.map(\.size))
+        #expect(updated == diagram)
+        let report = ScanReportExport(rootName: "fixture", rootURL: root, status: .complete, rows: rows,
+            order: .largestFirst, tableOrder: [], warnings: [], excludedFilterIDs: [], elapsedSeconds: nil, appVersion: "test")
+        #expect(report.totalBytes == bytes)
+        #expect(report.csv().contains("Nested"))
+        let json = try #require(JSONSerialization.jsonObject(with: report.json()) as? [String: Any])
+        #expect(json["scan_mode"] as? String == "git")
+        let exported = try #require(json["artifacts"] as? [[String: Any]])
+        #expect(exported.filter { $0["nested"] as? Bool == false }.count == 1)
+
+        let table = ScanTableModel()
+        table.sortOrder = [.init(column: .size, order: .forward)]
+        await table.refresh(from: model)
+        let host = NSHostingView(rootView: ArtifactReportTable(scan: model, model: table))
+        host.frame = NSRect(x: 0, y: 0, width: 840, height: 480)
+        let window = NSWindow(contentRect: host.frame, styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        func findOutline(_ view: NSView) -> NSOutlineView? {
+            if let outline = view as? NSOutlineView { return outline }
+            return view.subviews.lazy.compactMap { findOutline($0) }.first
+        }
+        let outline = try #require(findOutline(host))
+        #expect(outline.numberOfRows == 1)
+        let first = try #require(outline.item(atRow: 0))
+        #expect(outline.isExpandable(first))
+        outline.expandItem(first, expandChildren: true)
+        #expect(outline.numberOfRows == rows.count)
+        host.rootView = ArtifactReportTable(scan: model, model: table, repositoriesOnly: true)
+        host.layoutSubtreeIfNeeded()
+        #expect(outline.numberOfRows == 1)
+        #expect(!outline.isExpandable(outline.item(atRow: 0)))
+        model.selectGitStorage(false)
+        await model.waitForCurrentScan()
+        #expect(!model.gitStorage)
+        #expect(model.rows.isEmpty)
+    }
+
     @Test("A link discovery stays unmeasured when a scan finishes")
     func symlinkDiscovery() {
         let model = WindowScanModel(source: ControlledScanSource())

@@ -36,4 +36,8 @@ current shell directory.
 The CLI uses the built-in rules; user templates and the paid catalog are
 available in the app.
 
+### Explore Git storage
+
+In builds with Git support, choose **Git** and open a folder or volume. **Repositories only** lists checkouts, worktrees and bare repositories, including nested projects. Turn it off to expand a project, compare working files with Git history, and inspect individual packs under `.git/objects/pack`. The CLI accepts `--git` alongside `--json`. Sizes include children and can include unpublished work.
+
 [Technical reference](docs/reference.md) · [Scan rules](docs/search-settings.md) · [User templates](docs/user-templates.md) · [License](LICENSE)

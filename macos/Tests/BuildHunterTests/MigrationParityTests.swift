@@ -135,6 +135,7 @@ struct MigrationParityTests {
             case .cache: "cache"
             case .environment: "environment"
             case .testEnvironment: "test-environment"
+            case .gitStorage: "git-storage"
             }
             #expect(kind == row.kind)
             // GUI policy emits its folded kind codes, not CLI bytecode/metadata.

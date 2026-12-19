@@ -22,7 +22,10 @@ final class WindowScanModel {
     @ObservationIgnored private(set) var reportRevision: UInt64 = 0
     @ObservationIgnored private(set) var reportID = UUID()
 
-    private let source: any ScanEventSource
+    private let artifactSource: any ScanEventSource
+    private let gitSource = RustScanEventSource(gitStorage: true)
+    private(set) var gitStorage = false
+    private var source: any ScanEventSource { gitStorage ? gitSource : artifactSource }
     private let filterSettings: SearchFilterSettings
     private var scanTask: Task<Void, Never>?
     @ObservationIgnored private var rowIndices: [UUID: Int] = [:]
@@ -32,8 +35,14 @@ final class WindowScanModel {
     private var warningPaths: [String: String] = [:]
 
     init(source: any ScanEventSource = RustScanEventSource(), filterSettings: SearchFilterSettings = .shared) {
-        self.source = source
+        self.artifactSource = source
         self.filterSettings = filterSettings
+    }
+
+    func selectGitStorage(_ enabled: Bool) {
+        guard !isScanning, enabled != gitStorage else { return }
+        gitStorage = enabled
+        if targetURL != nil { rescan() }
     }
 
     func acceptDemoTarget(named name: String) {
@@ -59,6 +68,7 @@ final class WindowScanModel {
         scanTask?.cancel()
         source.cancel(generation: generation)
         generation &+= 1
+        gitStorage = false
         targetName = mockState.targetName
         targetURL = nil
         clearReport()
@@ -144,7 +154,7 @@ final class WindowScanModel {
                                 language: artifact.language, kind: artifact.kind, size: artifact.isSymlink ? .notMeasured : .measuring,
                                 scannerKind: artifact.scannerKind, targetID: artifact.targetID,
                                 catalogDigest: artifact.catalogDigest, unsafePathPrefix: artifact.unsafePathPrefix,
-                                isSymlink: artifact.isSymlink))
+                                isSymlink: artifact.isSymlink, gitParentID: artifact.gitParentID))
             reportRevision &+= 1
         case .completed(_, let artifactID, let bytes, let partial):
             guard let index = rowIndices[artifactID] else { return }
@@ -219,7 +229,7 @@ final class WindowScanModel {
 
     private func beginScan() {
         phase = .scanning
-        excludedFilterIDs = filterSettings.excludedFilterIDs
+        excludedFilterIDs = gitStorage ? [] : filterSettings.excludedFilterIDs
         let activeGeneration = generation
         let stream = source.events(for: activeGeneration, target: targetURL)
         scanTask = Task { [weak self] in

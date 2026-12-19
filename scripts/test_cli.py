@@ -150,6 +150,72 @@ class CLIIntegrationTests(unittest.TestCase):
                                                     if not r["nested"] and r["bytes"] is not None))
         return report
 
+    def test_git_inventory_tracks_storage_once_and_preserves_the_default(self):
+        for directory in ("app/.git", "app/vendor/nested/.git", "archive"):
+            self.write(directory + "/HEAD", b"ref: refs/heads/main\n")
+            self.write(directory + "/refs/heads/main")
+            self.write(directory + "/objects/ab/" + "1" * 38)
+        self.write("app/.git/objects/pack/old.pack", b"x" * 8000)
+        self.write("app/.git/objects/pack/old.idx")
+        self.write("app/.git/lfs/objects/99/cache")
+        self.write("app/.git/logs/HEAD")
+        self.write("app/.git/worktrees/feature/HEAD")
+        self.write("app/.git/worktrees/feature/commondir", b"../..")
+        self.write("app/.build/output")
+        self.write("linked/.git", b"gitdir: ../app/.git/worktrees/feature\n")
+        self.write("linked/cache", b"x" * 2345)
+        self.write("sub/.git", b"gitdir: ../app/.git/modules/sub\n")
+        self.write("broken/.git", b"gitdir: \n")
+        self.write("bogus/.git/objects/foo")
+        self.write("ordinary/objects/pack/data.pack")
+        self.assertEqual([a["relative_path"].replace(os.sep, "/") for a in self.scan()["artifacts"]], ["app/.build"])
+        report = self.scan("--git", "--apparent")
+        self.assertEqual((report["schema_version"], report["scan_mode"]), (4, "git"))
+        rows = {a["relative_path"].replace(os.sep, "/"): a for a in report["artifacts"]}
+        self.assertEqual({path for path, row in rows.items() if not row["nested"]},
+                         {"app", "archive", "linked", "sub"})
+        for path, kind in {
+            "app": "repository", "archive": "bare-repository", "linked": "worktree", "sub": "submodule",
+            "app/vendor/nested": "repository", "app/.git": "git-directory",
+            "app/.git/objects": "objects", "app/.git/objects/ab": "loose-objects",
+            "app/.git/objects/pack/old.pack": "pack-file", "app/.git/objects/pack/old.idx": "pack-index",
+            "app/.git/lfs/objects": "lfs-objects", "app/.git/logs": "reflogs",
+            "app/.git/worktrees/feature": "worktree-data", "linked/.git": "gitfile",
+        }.items():
+            self.assertEqual(rows[path]["kind"], kind, path)
+        self.assertEqual(rows["app/.git/objects/pack/old.pack"]["bytes"], 8000)
+        self.assertEqual(rows["linked/cache"]["bytes"], 2345)
+        self.assertFalse(any(path.startswith("linked/.git/") for path in rows))
+        self.assertTrue(rows["app/vendor/nested"]["nested"])
+        for root in ("app", "app/.git", "linked"):
+            result = subprocess.run([str(BINARY), str(self.root / root), "--git", "--json", "--apparent"],
+                                    check=True, capture_output=True)
+            selected = json.loads(result.stdout)
+            self.assertEqual(selected["total_bytes"], rows[root]["bytes"])
+            self.assertEqual([a["relative_path"] for a in selected["artifacts"] if not a["nested"]], ["."])
+        for args in (["--include-envs"], ["--language", "rust"], ["--exclude", "python"],
+                     ["--list-filters"], ["--profile-rules", str(self.root / "rule-report")]):
+            self.assertEqual(subprocess.run([str(BINARY), "--git", *args], capture_output=True).returncode, 2)
+
+    @unittest.skipUnless(os.name == "posix", "requires symbolic links and FIFOs")
+    def test_git_inventory_does_not_follow_references_or_open_special_files(self):
+        with tempfile.TemporaryDirectory() as other:
+            external = Path(other)
+            (external / "objects").mkdir()
+            (external / "refs").mkdir()
+            (external / "HEAD").write_text("ref: refs/heads/main")
+            (external / "payload").write_bytes(b"x" * 1000000)
+            for folder in ("alias", "fifo", "fake/.git/refs", "fake/.git/objects"):
+                (self.root / folder).mkdir(parents=True)
+            (self.root / "alias/.git").symlink_to(external)
+            (self.root / "fake/.git/HEAD").symlink_to(external / "HEAD")
+            os.mkfifo(self.root / "fifo/.git")
+            self.write("project/.git", f"gitdir: {external}\n".encode())
+            (self.root / "project/link").symlink_to(external)
+            report = self.scan("--git", "--apparent")
+            self.assertEqual({a["relative_path"] for a in report["artifacts"]}, {"project", "project/.git"})
+            self.assertLess(report["total_bytes"], 1000000)
+
     def test_language_detection_and_negative_project_markers(self):
         self.write("swift/.build/object")
         self.write("rust/Cargo.toml")

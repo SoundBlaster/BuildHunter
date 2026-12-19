@@ -15,6 +15,7 @@ buildhunter-plugin-policy = { path = "crates/buildhunter-plugin-policy" }
 serde_json = "1"
 
 [target.'cfg(unix)'.dependencies]
+libc = "0.2"
 hunter-fs = { git = "https://github.com/SoundBlaster/Hunter.git", rev = "286cebffdac7f1396a8d3dffed8a7d54b2ea34eb" }
 
 [patch."https://github.com/SoundBlaster/Hunter.git"]

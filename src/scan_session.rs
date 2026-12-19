@@ -15,6 +15,31 @@ pub(super) fn run(
     options: ScanOptions,
     control: &ScanControl,
     mut policy: impl FnMut(&Path, &CandidateFacts, CandidateNodeKind) -> CandidateAction,
+    emit: impl FnMut(&ScanEvent),
+    probes: &Probes,
+    legacy_policy: bool,
+) -> ScanReport {
+    run_detailed(
+        root,
+        options,
+        control,
+        |path, facts, kind, _| policy(path, facts, kind),
+        emit,
+        probes,
+        legacy_policy,
+    )
+}
+
+pub(super) fn run_detailed(
+    root: &Path,
+    options: ScanOptions,
+    control: &ScanControl,
+    mut policy: impl FnMut(
+        &Path,
+        &CandidateFacts,
+        CandidateNodeKind,
+        crate::CandidateContext<'_>,
+    ) -> CandidateAction,
     mut emit: impl FnMut(&ScanEvent),
     probes: &Probes,
     legacy_policy: bool,

@@ -18,6 +18,7 @@ dependencies = [
  "buildhunter-plugin-policy",
  "hunter-fs",
  "hunter-fs-core",
+ "libc",
  "serde_json",
 ]
 
