@@ -6,9 +6,11 @@ final class RustScanEventSource: ScanEventSource {
     private let settings: SearchFilterSettings
     private let templates: TemplateLibrary
     private let capacity: Int
+    private let gitStorage: Bool
 
     init(settings: SearchFilterSettings = .shared, templates: TemplateLibrary = .shared,
-         eventCapacity: Int = RustScanEventSource.eventCapacity) {
+         eventCapacity: Int = RustScanEventSource.eventCapacity, gitStorage: Bool = false) {
+        self.gitStorage = gitStorage
         self.settings = settings
         self.templates = templates
         self.capacity = eventCapacity
@@ -32,7 +34,8 @@ final class RustScanEventSource: ScanEventSource {
         }
 
         bh_scan_control_set_profiling(control, 1)
-        bh_scan_control_set_rule_profiling(control, settings.ruleProfilingEnabled ? 1 : 0)
+        let gitStorage = self.gitStorage
+        bh_scan_control_set_rule_profiling(control, !gitStorage && settings.ruleProfilingEnabled ? 1 : 0)
         let job = RustScanJob(control: control, channel: channel)
         jobs[generation] = job
         // Settings changes affect the next scan, never a running report.
@@ -61,6 +64,12 @@ final class RustScanEventSource: ScanEventSource {
 
         Task.detached(priority: .userInitiated) {
             let result: Int32 = {
+                if gitStorage {
+                    return rootBytes.withUnsafeBytes { root in
+                        bh_scan_git_v1(control, root.baseAddress?.assumingMemoryBound(to: UInt8.self),
+                                       root.count, buildHunterGitEventCallback, retainedContext)
+                    }
+                }
                 let catalog: UnsafeMutableRawPointer
                 do {
                     if let templateStorageProblem {
@@ -302,6 +311,17 @@ final class RustScanBridgeContext: @unchecked Sendable {
             yield(.finished(generation: generation, result: .failed(message)))
         }
         channel.finish()
+    }
+
+    func handleGit(_ event: UnsafePointer<BHScanEvent>, parent: UInt64) {
+        let value = event.pointee
+        guard value.event_type == 1 else { return handle(event) }
+        let firstInvalid = firstUnsafePathPrefix(value.path, length: value.path_len)
+        if firstInvalid != nil { warnAboutBridge("A detected path is not valid UTF-8; path actions are disabled for its lossy components.") }
+        yield(.discovered(generation: generation, artifact: ScanArtifact(
+            id: stableID(value.artifact_id), relativePath: decode(value.path, length: value.path_len),
+            language: "Git", kind: .gitStorage, scannerKind: decode(value.message, length: value.message_len),
+            unsafePathPrefix: rootPathIsExact ? firstInvalid : "", gitParentID: parent == 0 ? nil : stableID(parent))))
     }
 
     func handle(_ event: UnsafePointer<BHScanEvent>) { handle(event, resourceUsage: nil) }
@@ -594,6 +614,11 @@ private func buildHunterEventCallback(
 }
 
 @_cdecl("build_hunter_catalog_event_callback")
+private func buildHunterGitEventCallback(_ rawContext: UnsafeMutableRawPointer?, _ rawEvent: UnsafePointer<BHScanEvent>?, _ parent: UInt64) {
+    guard let rawContext, let rawEvent else { return }
+    Unmanaged<RustScanBridgeContext>.fromOpaque(rawContext).takeUnretainedValue().handleGit(rawEvent, parent: parent)
+}
+
 private func buildHunterCatalogEventCallback(_ rawContext: UnsafeMutableRawPointer?, _ rawEvent: UnsafePointer<BHCatalogScanEvent>?) {
     guard let rawContext, let rawEvent else { return }
     Unmanaged<RustScanBridgeContext>.fromOpaque(rawContext).takeUnretainedValue().handleCatalog(rawEvent)
@@ -638,6 +663,7 @@ private func kindCode(_ kind: ArtifactKind) -> UInt32 {
     case .cache: 2
     case .environment: 3
     case .testEnvironment: 4
+    case .gitStorage: 0
     }
 }
 

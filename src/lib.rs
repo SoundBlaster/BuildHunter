@@ -26,6 +26,7 @@ pub mod catalog;
 pub mod catalog_bridge;
 pub mod cli;
 pub mod client_scan;
+mod git_storage;
 
 /// Run the normal CLI in an application process after the macOS host has
 /// acquired any required sandbox access. The first argument is `--cli`.
@@ -765,6 +766,7 @@ fn language_name(code: u32) -> &'static str {
         1 => "swift",
         2 => "rust",
         3 => "python",
+        git_storage::LANGUAGE => "git",
         _ => "unknown",
     }
 }
@@ -777,7 +779,7 @@ fn kind_name(code: u32) -> &'static str {
         4 => "test-environment",
         5 => "bytecode",
         6 => "metadata",
-        _ => "unknown",
+        _ => git_storage::kind_name(code).unwrap_or("unknown"),
     }
 }
 
@@ -830,6 +832,12 @@ pub fn plugin_relative_path<'a>(root: &Path, path: &'a Path) -> Option<std::borr
 
 type ListTask = DirectoryTask<usize, u32>;
 type Listing = DirectoryListing<u32>;
+
+/// Borrowed only during classification. No second enumeration or per-path lookup.
+struct CandidateContext<'a> {
+    listing: Option<&'a mut Listing>,
+    parent: Option<&'a Artifact>,
+}
 enum WorkerMessage {
     SetupFailed(std::io::Error),
     Directory(DirectoryResult<usize, u32>),
@@ -1084,7 +1092,7 @@ struct ArtifactHandler<'a, P, E> {
 
 impl<P, E> ScanHandler for ArtifactHandler<'_, P, E>
 where
-    P: FnMut(&Path, &CandidateFacts, CandidateNodeKind) -> CandidateAction,
+    P: FnMut(&Path, &CandidateFacts, CandidateNodeKind, CandidateContext<'_>) -> CandidateAction,
     E: FnMut(&ScanEvent),
 {
     type State = DirNode;
@@ -1265,7 +1273,7 @@ where
 
 impl<P, E> ArtifactHandler<'_, P, E>
 where
-    P: FnMut(&Path, &CandidateFacts, CandidateNodeKind) -> CandidateAction,
+    P: FnMut(&Path, &CandidateFacts, CandidateNodeKind, CandidateContext<'_>) -> CandidateAction,
     E: FnMut(&ScanEvent),
 {
     /// Delivers samples the sampler thread queued; their timestamps are when they were taken.
@@ -1516,6 +1524,10 @@ where
                 } else {
                     CandidateNodeKind::Other
                 },
+                CandidateContext {
+                    listing: None,
+                    parent: chain.last().map(|id| &self.artifacts[Self::index(*id)]),
+                },
             )
         } else {
             CandidateAction::Traverse
@@ -1615,6 +1627,10 @@ where
                     parent_marker_files: parent_markers,
                 },
                 CandidateNodeKind::Directory,
+                CandidateContext {
+                    listing: Some(listing),
+                    parent: chain.last().map(|id| &self.artifacts[Self::index(*id)]),
+                },
             )
         } else {
             CandidateAction::Traverse
@@ -2123,6 +2139,10 @@ unsafe fn run_ffi_scan(
 }
 
 unsafe fn send_ffi_event(callback: BHEventCallback, context: *mut c_void, event: &ScanEvent) {
+    with_ffi_event(event, |ffi| unsafe { callback(context, ffi) })
+}
+
+fn with_ffi_event(event: &ScanEvent, callback: impl FnOnce(&BHScanEvent)) {
     let empty: [u8; 0] = [];
     if let ScanEvent::Profile(sample) = event {
         let ffi = BHScanEvent {
@@ -2139,7 +2159,7 @@ unsafe fn send_ffi_event(callback: BHEventCallback, context: *mut c_void, event:
             message_len: 0,
             profile: sample,
         };
-        unsafe { callback(context, &ffi) };
+        callback(&ffi);
         return;
     }
     let (ffi, _path, _message) = match event {
@@ -2219,7 +2239,7 @@ unsafe fn send_ffi_event(callback: BHEventCallback, context: *mut c_void, event:
         ),
     };
     // C callbacks borrow these payloads only until they return, so keep both buffers alive.
-    unsafe { callback(context, &ffi) };
+    callback(&ffi);
 }
 
 fn path_bytes(path: &Path) -> Vec<u8> {
@@ -2641,8 +2661,10 @@ mod tests {
                 },
             )))
             .unwrap();
-        let mut policy =
-            |_: &Path, _: &CandidateFacts, _: CandidateNodeKind| CandidateAction::Prune;
+        let mut policy = |_: &Path,
+                          _: &CandidateFacts,
+                          _: CandidateNodeKind,
+                          _: CandidateContext<'_>| CandidateAction::Prune;
         let mut emit = |_: &ScanEvent| {};
         let mut scanner = ArtifactHandler {
             root: &root,
@@ -2694,9 +2716,10 @@ mod tests {
             }
             let profile = profile::ProfileState::new();
             profile.record();
-            let mut policy = |_: &Path, _: &CandidateFacts, _: CandidateNodeKind| {
-                panic!("cancelled result must not reach classification")
-            };
+            let mut policy =
+                |_: &Path, _: &CandidateFacts, _: CandidateNodeKind, _: CandidateContext<'_>| {
+                    panic!("cancelled result must not reach classification")
+                };
             let mut samples = 0;
             let mut emit = |event: &ScanEvent| {
                 if matches!(event, ScanEvent::Profile(_)) {
@@ -3431,9 +3454,10 @@ mod tests {
         let path = root.join("Library/Developer/CoreDevice/DeviceFS");
         let control = ScanControl::new();
         let probes = Probes::default();
-        let mut policy = |_: &Path, _: &CandidateFacts, _: CandidateNodeKind| {
-            panic!("admission must precede artifact policy")
-        };
+        let mut policy =
+            |_: &Path, _: &CandidateFacts, _: CandidateNodeKind, _: CandidateContext<'_>| {
+                panic!("admission must precede artifact policy")
+            };
         let mut events = Vec::new();
         let mut emit = |event: &ScanEvent| events.push(event.clone());
         let mut scanner = ArtifactHandler {

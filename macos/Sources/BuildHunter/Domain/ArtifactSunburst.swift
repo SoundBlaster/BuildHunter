@@ -107,9 +107,13 @@ struct ArtifactSunburstSnapshot: Equatable, Sendable {
         var nodes = previous.nodes
         for (old, row) in zip(previousSizes, rows) where old != row.size {
             var path: String? = Self.leafPath(row.relativePath)
+            var included = false
             while let current = path {
-                nodes[current]!.total.subtract(Self.bytes(old))
-                nodes[current]!.total.add(Self.bytes(row.size))
+                if row.gitParentID != nil && nodes[current]!.artifact?.id == row.gitParentID { included = true }
+                if !included {
+                    nodes[current]!.total.subtract(Self.bytes(old))
+                    nodes[current]!.total.add(Self.bytes(row.size))
+                }
                 nodes[current]!.statistics.exclude(old)
                 nodes[current]!.statistics.include(row.size)
                 path = nodes[current]!.parentID
@@ -161,8 +165,12 @@ struct ArtifactSunburstSnapshot: Equatable, Sendable {
             parent = path
         }
         let bytes = bytes(row.size)
-        for path in ancestors {
-            nodes[path]!.total.add(bytes)
+        // A Git parent already measures its entire subtree. Count the child
+        // only up to that boundary, including any intermediate path nodes.
+        var included = false
+        for path in ancestors.reversed() {
+            if row.gitParentID != nil && nodes[path]!.artifact?.id == row.gitParentID { included = true }
+            if !included { nodes[path]!.total.add(bytes) }
             nodes[path]!.statistics.include(row.size)
             if let language = ArtifactLanguage(rawValue: row.language) {
                 nodes[path]!.languages.insert(language)

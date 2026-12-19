@@ -1,5 +1,7 @@
 # Architecture maps
 
+The current scanner includes opt-in Git storage for both clients. See the Git entry in [progress](../specification-progress.md) for the implementation revision and current map hashes.
+
 - [current.hc](current.hc) / [current.hcs](current.hcs): observed composition at
   implementation baseline `96780d7f9a9a9e5a6a19a53e2eea2f4f4ff1a2aa` plus
   independent PluginPolicy, opt-in PluginScanning and pinned Hunter metadata; profiles `client=cli` and `client=gui`.

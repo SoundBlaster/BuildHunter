@@ -20,6 +20,7 @@ BuildHunterRuntime
         StartupAdmission
         ScopedLaunch
         TerminalPublication
+      GitStorage
       ArtifactInterpretation
       Traversal
       Measurement

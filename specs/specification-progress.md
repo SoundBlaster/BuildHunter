@@ -1,5 +1,39 @@
 # BuildHunter — architecture and specification progress
 
+## Git storage — 2026-12-19
+
+The user requested Git discovery, worktree and storage details and free access
+in the Store edition. CLI and GUI Git inventory is a separate opt-in policy.
+The shared GitStorage role folds into `buildhunter.current.scan/git_inventory`.
+`buildhunter.current.bridge/git_transport` transports inclusive parent IDs.
+`buildhunter.current.application/git_storage_mode` covers the CLI, windows,
+outline, diagram and exports. No change to `buildhunter.catalog.scan`, templates
+or plugin admission. Git uses the existing scanner outside catalog selection.
+This is a descriptive draft. No owner acceptance or general conformance is inferred.
+
+Base `e44e4c6fc7d6b044ce7253edd5ed100b139180e7`, implementation
+`195a3eb5755b141596c1f95b595be29010fa02ac`. Local scheme and string-catalog edits
+were outside the commit. Current HC / HCS SHA-256
+`f4bf0580c5bd7c04acada5313084e87ded9fb5d443be77afff0174eedc06c59e` /
+`f3fbce4f0bba86533684c5c4271583971beeeaa10b1c1408427fdf7271e666c2`.
+Hypercode CLI SHA-256
+`f9631fa8c2dcfe6c1afd57c4919617e13e84838bfc289fb94440740231684e76`
+parsed current.hc and validated the current cli and gui profiles with current.hcs
+using the commands in hypercode/README.md. SpecPM 0.2.0
+`make specpm-validate` reported zero errors and the four baseline platform warnings.
+
+Local evidence for this change supersedes older receipts only for the affected
+paths. Rust all-features tests passed (112 with the advisory timing test filtered,
+also run separately in default features). Locked Release CLI integration and
+migration suites passed (18 and 3). A disposable Git repo, real worktree,
+nested checkout and bare store exercised repacked objects and direct root scans.
+Xcode Debug BuildHunterTests passed (187) including native outline expansion,
+parent IDs, diagram accounting, CSV/JSON and read-only CLI access planning.
+Macro validation was skipped for this invocation. This does not establish live
+StoreKit behavior, hosted CI status or safe reclamation. Shared checkouts beyond
+the selected tree and incomplete Git layouts remain outside coverage.
+
+
 ## Sandboxed command-line entry — 2026-12-12
 
 The `CommandLine` role now shares `src/cli.rs` between the standalone Rust

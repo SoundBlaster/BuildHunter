@@ -55,6 +55,7 @@ extension View {
 struct BuildHunterWindow: View {
     @State private var model: WindowScanModel
     @State private var tableModel = ScanTableModel()
+    @State private var repositoriesOnly = false
     @State private var isExportWaitingForScan = false
     @State private var exportError: String?
     @Environment(\.openWindow) private var openWindow
@@ -175,6 +176,7 @@ struct BuildHunterWindow: View {
         let warnings = model.warnings
         let excluded = model.excludedFilterIDs
         let elapsed = model.profile.latest?.elapsedSeconds
+        let gitStorage = model.gitStorage
         let catalog = model.catalogMetadata
         let diagnostics = model.diagnostics
         let resourceUsage = model.profile.latest?.resourceUsage
@@ -184,7 +186,7 @@ struct BuildHunterWindow: View {
         let panel = ScanResultsExportPanel { order in
             ScanReportExport(rootName: targetName, rootURL: rootURL, status: status, rows: rows, order: order,
                              tableOrder: tableOrder, warnings: warnings, excludedFilterIDs: excluded,
-                             elapsedSeconds: elapsed, appVersion: version, catalogMetadata: catalog, diagnostics: diagnostics, resourceUsage: resourceUsage, ruleProfile: ruleProfile)
+                             elapsedSeconds: elapsed, appVersion: version, catalogMetadata: catalog, diagnostics: diagnostics, resourceUsage: resourceUsage, ruleProfile: ruleProfile, gitStorage: gitStorage)
         }
         let window = NSApp.keyWindow
         Task {
@@ -212,13 +214,34 @@ struct BuildHunterWindow: View {
     }
 
     private var readOnlyBanner: some View {
-        Label {
-            Text("Read-only scan · artifacts are measured as the folder is traversed.")
-                .font(.callout.weight(.medium))
-        } icon: {
-            Image(systemName: "eye.fill")
+        HStack(spacing: 12) {
+            Label {
+                if model.gitStorage {
+                    Text("Read-only · Sizes include working files and Git history. Child sizes are included in their parent.")
+                } else {
+                    Text("Read-only scan · artifacts are measured as the folder is traversed.")
+                }
+            } icon: {
+                Image(systemName: "eye.fill")
+            }
+            .font(.callout.weight(.medium))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Picker("Scan mode", selection: Binding(get: { model.gitStorage }, set: {
+                repositoriesOnly = false
+                tableModel.sortOrder = $0 ? [.init(column: .size, order: .reverse)] : [.init(column: .path)]
+                model.selectGitStorage($0)
+            })) {
+                Text("Build artifacts").tag(false)
+                Text("Git").tag(true)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .frame(width: 180)
+            .disabled(model.isScanning)
+            .help("Switch scan mode and rescan the selected folder")
+            .nestedAccessibilityIdentifier("mode")
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .a11yRoot("buildhunter.scan")
         .padding(.horizontal, 18)
         .padding(.vertical, 11)
         .background(.yellow.opacity(0.16))
@@ -228,7 +251,11 @@ struct BuildHunterWindow: View {
         ContentUnavailableView {
             Label("Choose a project folder", systemImage: "folder.badge.questionmark")
         } description: {
-            Text("Drop a folder here or use File → Open Folder… to scan local build artifacts.")
+            if model.gitStorage {
+                Text("Choose a folder to find Git repositories and worktrees. Expand a result to inspect its working files, objects, packs and more.")
+            } else {
+                Text("Drop a folder here or use File → Open Folder… to scan local build artifacts.")
+            }
         } actions: {
             Button("Open Folder…", systemImage: "folder.fill") { model.isChoosingFolder = true }
                 .keyboardShortcut("o", modifiers: .command)
@@ -257,6 +284,11 @@ struct BuildHunterWindow: View {
                     .foregroundStyle(.secondary)
                 }
                 Spacer()
+                if model.gitStorage {
+                    Toggle("Repositories only", isOn: $repositoriesOnly)
+                        .help("List all repositories and worktrees, including those nested inside other projects")
+                        .nestedAccessibilityIdentifier("repositoriesOnly")
+                }
                 if model.isScanning {
                     Button("Stop", systemImage: "stop.circle.fill") { model.stop() }
                 } else if model.phase != .idle {
@@ -264,7 +296,7 @@ struct BuildHunterWindow: View {
                 }
             }
             .padding(18)
-            ArtifactReportTable(scan: model, model: tableModel)
+            ArtifactReportTable(scan: model, model: tableModel, repositoriesOnly: repositoriesOnly)
         }
         .a11yRoot("buildhunter.report")
     }
@@ -295,19 +327,23 @@ struct ArtifactReportTable: View {
     let scan: WindowScanModel
     /// Owned by the window, so export can follow the table's sort order.
     @Bindable var model: ScanTableModel
+    var repositoriesOnly = false
     @State private var finderNotice: String?
 
     var body: some View {
-        ArtifactNativeTable(rows: model.rows, sortOrder: model.sortOrder, rootURL: scan.targetURL,
+        ArtifactNativeTable(rows: scan.gitStorage && repositoriesOnly ? model.rows.filter(\.isRepository) : model.rows,
+                            grouped: scan.gitStorage && !repositoriesOnly, sortOrder: model.sortOrder, rootURL: scan.targetURL,
                             unsafePathPrefixes: scan.unsafePathPrefixes,
                             onSort: { model.sortOrder = $0 }, onReveal: reveal)
         .nestedAccessibilityIdentifier("table")
         .finderNoticeAlert($finderNotice)
         .overlay {
             if scan.rows.isEmpty && scan.isScanning {
-                ProgressView("Searching for build artifacts…")
+                ProgressView(scan.gitStorage ? "Searching for Git repositories…" : "Searching for build artifacts…")
                     .padding()
                     .background(.regularMaterial, in: .rect(cornerRadius: 10))
+            } else if scan.gitStorage && scan.rows.isEmpty && scan.phase == .completed {
+                ContentUnavailableView("No Git repositories found", systemImage: "folder.badge.questionmark")
             }
         }
         .task { await model.follow(scan) }
@@ -328,6 +364,7 @@ struct ArtifactReportTable: View {
 private struct ArtifactNativeTable: NSViewRepresentable {
     @Environment(\.accessibilityPrefix) private var accessibilityPrefix
     let rows: [ScanRow]
+    let grouped: Bool
     let sortOrder: [ScanRowComparator]
     let rootURL: URL?
     let unsafePathPrefixes: Set<String>
@@ -380,6 +417,9 @@ private struct ArtifactNativeTable: NSViewRepresentable {
             init(_ row: ScanRow) { self.row = row }
         }
         private var items: [Item] = []
+        private var branches: [UUID: [Item]] = [:]
+        private var roots: [Item] = []
+        private var grouped = false
         private var rootURL: URL?
         private var unsafePathPrefixes: Set<String> = []
         private var onSort: (([ScanRowComparator]) -> Void)?
@@ -405,16 +445,38 @@ private struct ArtifactNativeTable: NSViewRepresentable {
                 item.row = row
                 return item
             }
+            grouped = input.grouped
+            table.indentationPerLevel = grouped ? 14 : 0
+            branches.removeAll(keepingCapacity: grouped)
+            roots = []
+            if grouped {
+                for item in items {
+                    if let parent = item.row.gitParentID {
+                        branches[parent, default: []].append(item)
+                    } else {
+                        roots.append(item)
+                    }
+                }
+            } else {
+                roots = items
+            }
             table.reloadData()
         }
 
+        private func children(of item: Any?) -> [Item] {
+            guard let parent = item as? Item else { return roots }
+            return branches[parent.row.id] ?? []
+        }
+
         func outlineView(_ outlineView: NSOutlineView, numberOfChildrenOfItem item: Any?) -> Int {
-            item == nil ? items.count : 0
+            children(of: item).count
         }
         func outlineView(_ outlineView: NSOutlineView, child index: Int, ofItem item: Any?) -> Any {
-            items[index]
+            children(of: item)[index]
         }
-        func outlineView(_ outlineView: NSOutlineView, isItemExpandable item: Any) -> Bool { false }
+        func outlineView(_ outlineView: NSOutlineView, isItemExpandable item: Any) -> Bool {
+            !children(of: item).isEmpty
+        }
 
         func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any) -> NSView? {
             guard let item = item as? Item, let key = tableColumn?.identifier.rawValue else { return nil }
@@ -424,8 +486,14 @@ private struct ArtifactNativeTable: NSViewRepresentable {
             case "size": text = Self.sizeDescription(row.size)
             case "language": text = row.language
             case "kind": text = row.isSymlink
-                ? "\(row.kind.rawValue) · \(String(localized: "Symlink · potential match"))" : row.kind.rawValue
-            default: text = row.relativePath
+                ? "\(row.displayKind) · \(String(localized: "Symlink · potential match"))" : row.displayKind
+            default:
+                if grouped, row.gitParentID != nil, let parent = outlineView.parent(forItem: item) as? Item,
+                   parent.row.relativePath != ".", row.relativePath.hasPrefix(parent.row.relativePath + "/") {
+                    text = String(row.relativePath.dropFirst(parent.row.relativePath.count + 1))
+                } else {
+                    text = row.relativePath
+                }
             }
             let url = ArtifactFolderLocation.actionURL(root: rootURL, relativePath: row.relativePath, unsafePrefixes: unsafePathPrefixes)
             // Capture the action and this row only, never input.rows or a projection.

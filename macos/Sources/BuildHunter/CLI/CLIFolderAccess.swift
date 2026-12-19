@@ -28,7 +28,7 @@ enum CLIFolderAccess {
             switch arg {
             case "--help", "-h", "--list-filters":
                 return .direct
-            case "--json", "--apparent", "--include-envs":
+            case "--json", "--apparent", "--include-envs", "--git":
                 break
             case "--exclude", "--language", "--profile", "--profile-rules":
                 index += 1

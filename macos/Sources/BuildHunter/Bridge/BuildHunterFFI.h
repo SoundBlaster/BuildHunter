@@ -120,6 +120,13 @@ int32_t bh_scan_catalog_v1(void *control, const void *catalog, const uint8_t *ro
                            uint8_t include_environments,
                            BHCatalogEventCallback callback, void *context);
 
+/* Git inventory uses the regular event lifetime and status contract. Discovery
+ * carries the UTF-8 Git storage kind in message and the enclosing finding's ID
+ * (zero at top level) in parent_id. Measured sizes include descendants. */
+typedef void (*BHGitEventCallback)(void *context, const BHScanEvent *event, uint64_t parent_id);
+int32_t bh_scan_git_v1(void *control, const uint8_t *root, size_t root_len,
+                       BHGitEventCallback callback, void *context);
+
 void *bh_scan_control_create(void);
 /* Cancellation is thread-safe. Destroy the control only after bh_scan returns;
  * serialize destruction with cancellation so no caller uses a destroyed handle.

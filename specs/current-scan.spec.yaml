@@ -3,7 +3,7 @@ kind: BoundarySpec
 metadata:
   id: buildhunter.current.scan
   title: Current scanner mechanics
-  version: 0.1.0-draft.22
+  version: 0.1.0-draft.23
   status: draft
 intent:
   summary: Observe policy-selected filesystem roots with streaming sizes, warnings, cancellation and optional process
@@ -103,6 +103,8 @@ interfaces:
     summary: 'Existing Rust API: borrowed root/options/control and serial policy/emit closures; returns ScanReport
       after scoped workers finish.'
     operations:
+    - name: git_storage.scan
+      summary: Opt-in Git inventory with the nearest inclusive parent on discovery.
     - name: scan_with_policy
       summary: 'Existing Rust API: borrowed root/options/control and serial policy/emit closures; returns ScanReport
         after scoped workers finish.'
@@ -111,6 +113,16 @@ interfaces:
         callbacks and existing report codes.
   outbound: []
 constraints:
+- id: git_inventory
+  level: MUST
+  statement: Only the explicit Git inventory scans working copies, Git directories and bare
+    stores using existing listings and physical markers. Classify nested checkouts throughout
+    the tree. Read at most 4097 bytes from a regular .git marker to recognize a gitfile up
+    to 4096 bytes and infer checkout type. Do not follow its pointer, symlinks, alternates or
+    commondir. Do not invoke Git or modify the scanned tree. Report inclusive workspace,
+    Git data, objects, loose buckets, packs, indexes, LFS and worktree administration sizes
+    under the existing cancellation, admission and partial-result rules. This pathname
+    profile does not guarantee a race-free view or validate Git object integrity.
 - id: scoped_acquisition
   level: MUST
   statement: Experimental scan_with_candidate_access uses one explicit ScanAccess
@@ -302,11 +314,19 @@ effects:
   sideEffects:
   - id: read_metadata
     kind: filesystem_read
-    summary: Enumerate directories and read metadata/marker existence; no content scan.
+    summary: Enumerate directories and read metadata. Only explicit Git mode also checks bounded gitfile contents.
   - id: publish_events
     kind: event_emit
     summary: Invoke the supplied event observer, which can have consumer-defined effects.
 evidence:
+- id: git_source
+  kind: source
+  path: src/git_storage.rs
+  supports: [constraints.git_inventory]
+- id: git_tests
+  kind: test
+  path: scripts/test_cli.py
+  supports: [constraints.git_inventory]
 - id: source_0
   kind: source
   path: src/lib.rs
@@ -461,6 +481,7 @@ provenance:
     boundary: medium
     behavior: medium
   notes:
+  - Git inventory is a descriptive draft. See specs/specification-progress.md for current evidence and historical boundaries.
   - R5 bounded scan admission/listing/report work pins Hunter 286cebffdac7f1396a8d3dffed8a7d54b2ea34eb. Historical unbounded arena/response notes are superseded by buildhunter.scan.resources, not by a whole-process memory guarantee.
   - R3 scoped-error review removes native diagnostic metadata probes from all
     scoped root/listing/directory/file error paths. Original backend errors stay
@@ -535,9 +556,10 @@ implementationBindings:
   language: rust
   source:
     repository: https://github.com/SoundBlaster/BuildHunter
-    revision: 84ce408234e3f605933b3cd62bb1ec58c1d80013
+    revision: 195a3eb5755b141596c1f95b595be29010fa02ac
   files:
     owned:
+    - src/git_storage.rs
     - src/lib.rs
     - src/scan_session.rs
     - src/measurement.rs

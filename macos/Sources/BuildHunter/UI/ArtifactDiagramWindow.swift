@@ -691,7 +691,7 @@ private struct ArtifactDiagramSidebar: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
             if let artifact = model.displayedFolder.artifact {
-                Text("\(artifact.language) · \(artifact.kind.rawValue)")
+                Text("\(artifact.language) · \(artifact.displayKind)")
                 Text(sizeDescription(artifact.size)).foregroundStyle(.secondary)
             }
             TextField("Filter folders", text: $model.query)

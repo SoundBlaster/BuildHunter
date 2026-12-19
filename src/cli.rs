@@ -120,6 +120,17 @@ fn print_filter_catalog(json: bool, catalog: &CatalogSnapshot) {
     }
 }
 
+struct OutputRow<'a> {
+    relative_path: &'a std::path::Path,
+    language: &'a str,
+    kind: &'a str,
+    target_id: Option<&'a str>,
+    bytes: Option<u64>,
+    nested: bool,
+    partial: bool,
+    is_symlink: bool,
+}
+
 /// Run the CLI in a dedicated process. Invalid arguments and scan failures
 /// terminate that process with the CLI's usual exit status.
 pub fn run(arguments: impl Iterator<Item = OsString>) {
@@ -144,6 +155,7 @@ fn run_mode(arguments: impl Iterator<Item = OsString>, preflight: bool, sandboxe
     });
     let mut language = "all".to_owned();
     let mut environments = false;
+    let mut git = false;
     let mut apparent = false;
     let mut json = false;
     let mut list_filters = false;
@@ -164,7 +176,7 @@ fn run_mode(arguments: impl Iterator<Item = OsString>, preflight: bool, sandboxe
                     "Default PATH: current directory."
                 };
                 println!(
-                    "build-hunter [PATH] [--language all|swift|rust|python] [--exclude ID[,ID...]] [--list-filters] [--json] [--apparent] [--include-envs] [--profile FILE] [--profile-rules FILE]\n\nRead-only recursive scan. {paths}\nSizes: allocated bytes on Unix; apparent bytes on other platforms.\nSymlinks, .git and virtual environments are skipped by default.\nNested artifacts are listed but counted once in total.\n--profile FILE saves throughput counters and rates as JSON; FILE must not exist.\n--profile-rules FILE saves opt-in per-rule counters and wall timings as JSON; FILE must not exist.\nMeasured bytes/s describes metadata sizing, not disk reads.\nExclusions select recognized roots; nested artifacts remain discoverable.\nHard links are counted per pathname; sizes are not guaranteed reclaimable space.\nRust custom target directories and global caches are not auto-discovered."
+                    "build-hunter [PATH] [--git] [--language all|swift|rust|python] [--exclude ID[,ID...]] [--list-filters] [--json] [--apparent] [--include-envs] [--profile FILE] [--profile-rules FILE]\n\nRead-only recursive scan. {paths}\nSizes: allocated bytes on Unix; apparent bytes on other platforms.\nSymlinks, .git and virtual environments are skipped by default.\n--git inventories repositories, working trees and Git storage instead of build artifacts.\nGit sizes include descendants. Git pointers and symlinks are never followed.\nNested artifacts are listed but counted once in total.\n--profile FILE saves throughput counters and rates as JSON; FILE must not exist.\n--profile-rules FILE saves opt-in per-rule counters and wall timings as JSON; FILE must not exist.\nMeasured bytes/s describes metadata sizing, not disk reads.\nExclusions select recognized roots; nested artifacts remain discoverable.\nHard links are counted per pathname; sizes are not guaranteed reclaimable space.\nRust custom target directories and global caches are not auto-discovered."
                 );
                 return false;
             }
@@ -220,12 +232,23 @@ fn run_mode(arguments: impl Iterator<Item = OsString>, preflight: bool, sandboxe
             Some("--json") => json = true,
             Some("--apparent") => apparent = true,
             Some("--include-envs") => environments = true,
+            Some("--git") => git = true,
             _ if arg.to_string_lossy().starts_with('-') || root.is_some() => {
                 eprintln!("Unexpected argument: {}", arg.to_string_lossy());
                 process::exit(2);
             }
             _ => root = Some(PathBuf::from(arg)),
         }
+    }
+    if git
+        && (language != "all"
+            || !exclusions.is_empty()
+            || environments
+            || list_filters
+            || rule_profile_path.is_some())
+    {
+        eprintln!("--git is a separate scan. Use it with PATH, --json, --apparent or --profile.");
+        process::exit(2);
     }
     if language != "all"
         && !available
@@ -307,33 +330,88 @@ fn run_mode(arguments: impl Iterator<Item = OsString>, preflight: bool, sandboxe
             process::exit(2);
         });
     let mut recorded_first_finding = false;
-    let report = scan_client(
-        &root,
-        &snapshot,
-        ScanOptions {
-            apparent_size: apparent,
-        },
-        environments,
-        &control,
-        |event| {
-            if profile_path.is_some()
-                && !recorded_first_finding
-                && matches!(
-                    event,
+    let mut record = |finding: bool, sample: Option<&crate::ScanProfileSample>| {
+        if profile_path.is_some() && !recorded_first_finding && finding {
+            recorded_first_finding = true;
+            profile.record_first_finding(start.elapsed());
+        }
+        if let Some(sample) = sample {
+            profile.record(*sample);
+        }
+    };
+    let options = ScanOptions {
+        apparent_size: apparent,
+    };
+    let git_report;
+    let catalog_report;
+    let (mut rows, warnings, diagnostics, result, rule_profile, metadata) = if git {
+        git_report = crate::git_storage::scan(&root, options, &control, |event, _| match event {
+            crate::ScanEvent::ArtifactDiscovered(_) => record(true, None),
+            crate::ScanEvent::Profile(sample) => record(false, Some(sample)),
+            _ => {}
+        });
+        let rows: Vec<_> = git_report
+            .artifacts
+            .iter()
+            .map(|row| OutputRow {
+                relative_path: &row.relative_path,
+                language: "git",
+                kind: row.kind,
+                target_id: None,
+                bytes: Some(row.bytes),
+                nested: row.nested,
+                partial: row.partial,
+                is_symlink: false,
+            })
+            .collect();
+        (
+            rows,
+            git_report.warnings,
+            vec![],
+            git_report.status,
+            None,
+            "null",
+        )
+    } else {
+        catalog_report =
+            scan_client(
+                &root,
+                &snapshot,
+                options,
+                environments,
+                &control,
+                |event| match event {
                     CatalogScanEvent::ArtifactDiscovered(_)
-                        | CatalogScanEvent::SymlinkDiscovered(_)
-                )
-            {
-                recorded_first_finding = true;
-                profile.record_first_finding(start.elapsed());
-            }
-            if let CatalogScanEvent::Profile(sample) = event {
-                profile.record(*sample);
-            }
-        },
-    );
+                    | CatalogScanEvent::SymlinkDiscovered(_) => record(true, None),
+                    CatalogScanEvent::Profile(sample) => record(false, Some(sample)),
+                    _ => {}
+                },
+            );
+        let rows = catalog_report
+            .artifacts
+            .iter()
+            .map(|row| OutputRow {
+                relative_path: &row.relative_path,
+                language: &row.target.ecosystem,
+                kind: presentation_kind(ClientProfile::CliV1, &row.target),
+                target_id: Some(&row.target.id),
+                bytes: row.bytes,
+                nested: row.nested,
+                partial: row.partial,
+                is_symlink: row.is_symlink,
+            })
+            .collect();
+        (
+            rows,
+            catalog_report.warnings,
+            catalog_report.diagnostics,
+            catalog_report.status,
+            catalog_report.rule_profile,
+            snapshot.metadata_json(),
+        )
+    };
     profile.set_resource_usage(control.resource_usage_json());
-    let status = match report.status {
+    let status = match result {
         crate::ScanStatus::Completed => "completed",
         crate::ScanStatus::CompletedWithChanges => "completed_with_changes",
         crate::ScanStatus::Cancelled => "cancelled",
@@ -343,9 +421,9 @@ fn run_mode(arguments: impl Iterator<Item = OsString>, preflight: bool, sandboxe
     if let Some(path) = &rule_profile_path {
         use std::io::Write;
         let output = serde_json::json!({"format":"buildhunter.rule-profile-report/1",
-            "catalog":serde_json::from_str::<serde_json::Value>(snapshot.metadata_json()).unwrap(),
+            "catalog":serde_json::from_str::<serde_json::Value>(metadata).unwrap(),
             "root":root.to_string_lossy(), "status":status,
-            "rule_profile":report.rule_profile});
+            "rule_profile":rule_profile});
         if let Err(error) = fs::OpenOptions::new()
             .write(true)
             .create_new(true)
@@ -387,22 +465,26 @@ fn run_mode(arguments: impl Iterator<Item = OsString>, preflight: bool, sandboxe
             process::exit(2);
         }
     }
-    let mut rows = report.artifacts;
     rows.sort_by(|a, b| {
         b.bytes
             .cmp(&a.bytes)
-            .then(a.relative_path.cmp(&b.relative_path))
+            .then(a.relative_path.cmp(b.relative_path))
     });
     let total: u64 = rows
         .iter()
         .filter(|r| !r.nested)
         .filter_map(|r| r.bytes)
-        .sum();
+        .fold(0u64, u64::saturating_add);
     let unmeasured = rows.iter().filter(|r| r.is_symlink).count();
     if json {
+        let schema = if git {
+            r#""schema_version":4,"scan_mode":"git""#
+        } else {
+            r#""schema_version":3"#
+        };
         println!(
-            "{{\"schema_version\":3,\"catalog\":{},\"scan_budgets\":{},\"root\":{},\"total_bytes\":{total},\"unmeasured_symlinks\":{unmeasured},\"elapsed_seconds\":{:.3},\"artifacts\":[",
-            snapshot.metadata_json(),
+            "{{{schema},\"catalog\":{},\"scan_budgets\":{},\"root\":{},\"total_bytes\":{total},\"unmeasured_symlinks\":{unmeasured},\"elapsed_seconds\":{:.3},\"artifacts\":[",
+            metadata,
             control.resource_usage_json(),
             quoted(&root.to_string_lossy()),
             start.elapsed().as_secs_f64()
@@ -412,9 +494,9 @@ fn run_mode(arguments: impl Iterator<Item = OsString>, preflight: bool, sandboxe
                 "{}{}",
                 if i == 0 { "" } else { "," },
                 serde_json::json!({
-                    "path":root.join(&row.relative_path).to_string_lossy(),"relative_path":row.relative_path.to_string_lossy(),
-                    "language":row.target.ecosystem,"kind":presentation_kind(ClientProfile::CliV1,&row.target),
-                    "target_id":row.target.id,"bytes":row.bytes,
+                    "path":root.join(row.relative_path).to_string_lossy(),"relative_path":row.relative_path.to_string_lossy(),
+                    "language":row.language,"kind":row.kind,
+                    "target_id":row.target_id,"bytes":row.bytes,
                     "entry_type":if row.is_symlink { "symlink" } else { "artifact" },
                     "nested":row.nested,"partial":row.partial,
                 })
@@ -422,8 +504,7 @@ fn run_mode(arguments: impl Iterator<Item = OsString>, preflight: bool, sandboxe
         }
         println!(
             "],\"errors\":[{}],\"diagnostics\":[{}]}}",
-            report
-                .warnings
+            warnings
                 .iter()
                 .map(|warning| {
                     quoted(&format!(
@@ -432,10 +513,10 @@ fn run_mode(arguments: impl Iterator<Item = OsString>, preflight: bool, sandboxe
                         warning.message
                     ))
                 })
-                .chain(report.diagnostics.iter().map(|diagnostic| quoted(&format!("{}: {}",root.join(&diagnostic.relative_path).display(),crate::catalog_bridge::diagnostic_json(diagnostic)))))
+                .chain(diagnostics.iter().map(|diagnostic| quoted(&format!("{}: {}",root.join(&diagnostic.relative_path).display(),crate::catalog_bridge::diagnostic_json(diagnostic)))))
                 .collect::<Vec<_>>()
                 .join(","),
-            report.diagnostics.iter().map(|diagnostic|serde_json::json!({"relative_path":diagnostic.relative_path.to_string_lossy(),"classification":crate::catalog_bridge::diagnostic_json(diagnostic)}).to_string()).collect::<Vec<_>>().join(",")
+            diagnostics.iter().map(|diagnostic|serde_json::json!({"relative_path":diagnostic.relative_path.to_string_lossy(),"classification":crate::catalog_bridge::diagnostic_json(diagnostic)}).to_string()).collect::<Vec<_>>().join(",")
         );
     } else {
         println!(
@@ -445,12 +526,17 @@ fn run_mode(arguments: impl Iterator<Item = OsString>, preflight: bool, sandboxe
             "Language",
             "Kind"
         );
+        if git {
+            println!(
+                "Git sizes include working files and history. Nested rows are included in their parents."
+            );
+        }
         for row in &rows {
             println!(
                 "{:>14}  {:<7}  {:<11}  {}{}{}{}",
                 row.bytes.map(human).unwrap_or_else(|| "—".into()),
-                row.target.ecosystem,
-                presentation_kind(ClientProfile::CliV1, &row.target),
+                row.language,
+                row.kind,
                 row.relative_path.display(),
                 if row.nested { " [nested]" } else { "" },
                 if row.is_symlink {
@@ -471,7 +557,7 @@ fn run_mode(arguments: impl Iterator<Item = OsString>, preflight: bool, sandboxe
             human(total),
             start.elapsed().as_secs_f64()
         );
-        for warning in &report.warnings {
+        for warning in &warnings {
             eprintln!(
                 "Warning: {}: {}",
                 root.join(&warning.relative_path).display(),
@@ -480,7 +566,7 @@ fn run_mode(arguments: impl Iterator<Item = OsString>, preflight: bool, sandboxe
         }
     }
     if !json {
-        for diagnostic in &report.diagnostics {
+        for diagnostic in &diagnostics {
             eprintln!(
                 "Warning: {}: {}",
                 root.join(&diagnostic.relative_path).display(),
@@ -489,7 +575,7 @@ fn run_mode(arguments: impl Iterator<Item = OsString>, preflight: bool, sandboxe
         }
     }
     if matches!(
-        report.status,
+        result,
         crate::ScanStatus::Incomplete | crate::ScanStatus::Failed
     ) {
         process::exit(1);

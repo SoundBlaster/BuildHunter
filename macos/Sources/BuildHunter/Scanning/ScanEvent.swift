@@ -14,6 +14,7 @@ struct ScanArtifact: Identifiable, Equatable, Sendable {
     var unsafePathPrefix: String? = nil
     /// This entry is a potential match; its target and size were not inspected.
     var isSymlink: Bool = false
+    var gitParentID: UUID? = nil
 }
 
 enum SizeState: Equatable, Sendable {
@@ -71,6 +72,32 @@ struct ScanRow: Identifiable, Equatable, Sendable {
     /// First lossy component in display coordinates; disables actions on it and its descendants.
     var unsafePathPrefix: String? = nil
     var isSymlink: Bool = false
+    var gitParentID: UUID? = nil
+}
+
+extension ScanRow {
+    var displayKind: String {
+        guard kind == .gitStorage, let scannerKind else { return kind.rawValue }
+        switch scannerKind {
+        case "lfs": return "Git LFS"
+        case "lfs-objects": return "LFS objects"
+        case "git-directory": return "Git directory"
+        case "gitfile": return "Git pointer"
+        case "git-data": return "Git data"
+        case "worktree-data": return "Worktree data"
+        case "workspace": return "Working files"
+        default: return scannerKind.prefix(1).uppercased() + scannerKind.dropFirst().replacingOccurrences(of: "-", with: " ")
+        }
+    }
+
+    var isRepository: Bool {
+        guard kind == .gitStorage else { return false }
+        switch scannerKind {
+        case "repository", "worktree", "submodule", "linked-checkout", "bare-repository": return true
+        case "git-directory", "worktree-data": return gitParentID == nil
+        default: return false
+        }
+    }
 }
 
 /// Table sorting is a projection: the scanner retains its append-only row indices.
@@ -84,7 +111,7 @@ struct ScanRowComparator: SortComparator, Sendable {
         switch column {
         case .path: result = lhs.relativePath.localizedStandardCompare(rhs.relativePath)
         case .language: result = lhs.language.localizedStandardCompare(rhs.language)
-        case .kind: result = lhs.kind.rawValue.localizedStandardCompare(rhs.kind.rawValue)
+        case .kind: result = lhs.displayKind.localizedStandardCompare(rhs.displayKind)
         case .size:
             switch (knownBytes(lhs.size), knownBytes(rhs.size)) {
             case let (.some(left), .some(right)):

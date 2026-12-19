@@ -80,6 +80,7 @@ enum ArtifactKind: String, CaseIterable, Sendable {
     case cache = "Cache"
     case environment = "Environment"
     case testEnvironment = "Test environment"
+    case gitStorage = "Git storage"
 }
 
 struct ArtifactClassification: Equatable, Sendable {

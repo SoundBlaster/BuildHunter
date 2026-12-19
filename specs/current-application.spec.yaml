@@ -3,7 +3,7 @@ kind: BoundarySpec
 metadata:
   id: buildhunter.current.application
   title: Current client assembly
-  version: 0.1.0-draft.7
+  version: 0.1.0-draft.8
   status: draft
 intent:
   summary: Assemble CLI reports and independent macOS scan windows from scanner events with explicit user actions
@@ -49,6 +49,14 @@ interfaces:
         operations are separate adapters.
   outbound: []
 constraints:
+- id: git_storage_mode
+  level: MUST
+  statement: Default to build artifacts. The window Git selector rescans an existing folder
+    when idle. Git scans are free in both editions and do not require catalog entitlement or delivery. CLI --git uses the same inventory and sandbox folder grants. Display
+    inclusive sizes in an expandable table and an optional flat repository list. Count
+    each physical subtree once in ancestor totals in the diagram and in report totals.
+    Full Git JSON exports use schema 4, scan_mode git and nested flags. CSV exposes Nested.
+    Filtering the table does not change exported scope or sizes. Do not infer safe deletion.
 - id: live_metric_rendering
   level: MUST
   statement: Update live timer and metric labels immediately without continuous numericText interpolation. Preserve monospaced digits, stable columns, unit labels and accessibility values. Line and sunburst animation policies remain independent. Local macOS font-cache A/B evidence is a workaround result, not a universal rendering-memory guarantee.
@@ -90,7 +98,7 @@ constraints:
 - id: cli_profile
   level: MUST
   statement: CLI JSON formats paths lossily and lists nested findings while summing only outer roots; language/exclusion/environment
-    options and process exit codes belong to this adapter, not generic traversal. JSON schema 3 retains catalog metadata and adds symlink entry type, null unmeasured bytes and an unmeasured-link count; GUI exports freeze the same identity with the selected report. Legacy/mock exports without metadata or links retain schema 1.
+    options and process exit codes belong to this adapter, not generic traversal. Artifact JSON schema 3 retains catalog metadata and adds symlink entry type, null unmeasured bytes and an unmeasured-link count; GUI exports freeze the same identity with the selected report. Legacy/mock artifact exports without metadata or links retain schema 1.
 - id: sandboxed_cli_access
   level: MUST
   statement: The macOS app executable validates CLI arguments in the shared Rust parser before requesting access, then dispatches --cli after acquiring security-scoped access for the requested root. Scan and profile paths must be absolute because the sandboxed launcher changes the working directory. It may reuse a persisted bookmark covering the root or request a directory through the system panel. Scan-only grants are read-only; profile output folders require writable grants. Keep scopes active until the CLI returns, and fail without scanning when access is cancelled or a selected folder does not cover the request. Invalid filter arguments, help and non-scanning commands require no access prompt. This scope does not grant access to other protected resources and does not establish App Store acceptance.
@@ -106,6 +114,14 @@ effects:
     kind: state_mutation
     summary: Update exclusions/preferences and clipboard on user actions.
 evidence:
+- id: git_source
+  kind: source
+  path: macos/Sources/BuildHunter/UI/BuildHunterWindow.swift
+  supports: [constraints.git_storage_mode]
+- id: git_tests
+  kind: test
+  path: macos/Tests/BuildHunterTests/WindowScanModelTests.swift
+  supports: [constraints.git_storage_mode]
 - id: metric_rendering_source
   kind: source
   path: macos/Sources/BuildHunter/UI/ScanProfilePanel.swift
@@ -223,6 +239,7 @@ provenance:
     boundary: medium
     behavior: medium
   notes:
+  - Git inventory is a descriptive draft. See specs/specification-progress.md for current evidence and historical boundaries.
   - Warning action source and runtime evidence are recorded in validation/warning-actions-20261025; draft constraints remain descriptive and do not imply owner acceptance.
   - R4 adds catalog/diagnostic ownership and action-safety prefixes to the current report; rescan clears all three. Metadata/exclusions/rows are captured together before opening export UI. Source/run identities and execution limits are in validation/r4-client-cutover-20261023.
   - R7 introduces the separately described buildhunter.current.templates boundary. Reports now retain optional package version metadata, and admitted target descriptors update Search settings while unknown exclusions remain persisted. Current identities/evidence are in validation/user-templates-20261025.
@@ -236,9 +253,10 @@ implementationBindings:
   language: swift
   source:
     repository: https://github.com/SoundBlaster/BuildHunter
-    revision: 84ce408234e3f605933b3cd62bb1ec58c1d80013
+    revision: 195a3eb5755b141596c1f95b595be29010fa02ac
   files:
     owned:
+    - macos/Sources/BuildHunter/UI/ArtifactDiagramWindow.swift
     - macos/Sources/BuildHunter/Scanning/WindowScanModel.swift
     - macos/Sources/BuildHunter/Scanning/ScanWindowStore.swift
     - macos/Sources/BuildHunter/Scanning/ScanEvent.swift

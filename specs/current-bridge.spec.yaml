@@ -3,7 +3,7 @@ kind: BoundarySpec
 metadata:
   id: buildhunter.current.bridge
   title: Rust/Swift scan session bridge
-  version: 0.1.0-draft.5
+  version: 0.1.0-draft.6
   status: draft
 intent:
   summary: Carry borrowed Rust scan events into a cancellable Swift stream while owning control handles, settings
@@ -51,6 +51,13 @@ interfaces:
       summary: stop(generation:) cancels ordinary events and returns an independent at-most-one terminal catalog/rule-profile snapshot stream. Completion is asynchronous and does not wait on MainActor.
   outbound: []
 constraints:
+- id: git_transport
+  level: MUST
+  statement: For Git mode call bh_scan_git_v1 with the standard control lifetime and
+    without importing templates. Copy the borrowed kind from discovery message and
+    the enclosing finding ID from parent_id before returning. Zero indicates no parent.
+    Stream ordinary progress, warning, size and terminal events through the same channel.
+    The catalog and rule-profile events belong to artifact mode.
 - id: payload_ownership
   level: MUST
   statement: Copy borrowed path, message, profile and optional resource-budget metadata and event-8 rule aggregates before returning from C callbacks. Decode profile metadata only within its length bound; optional rule profiles are bounded to 16 MiB and 8192 rows, match the captured catalog and are copied before callback return; absent metadata retains numeric-ABI compatibility and malformed metadata emits a warning. Keep control and retained
@@ -90,6 +97,14 @@ effects:
     kind: event_emit
     summary: Publish copied generation-tagged Swift events.
 evidence:
+- id: git_source
+  kind: source
+  path: macos/Sources/BuildHunter/Scanning/RustScanEventSource.swift
+  supports: [constraints.git_transport]
+- id: git_tests
+  kind: test
+  path: macos/Tests/BuildHunterTests/WindowScanModelTests.swift
+  supports: [constraints.git_transport]
 - id: source_0
   kind: source
   path: macos/Sources/BuildHunter/Scanning/RustScanEventSource.swift
@@ -133,6 +148,7 @@ provenance:
     boundary: medium
     behavior: medium
   notes:
+  - Git inventory is a descriptive draft. See specs/specification-progress.md for current evidence and historical boundaries.
   - Warning action source and runtime evidence are recorded in validation/warning-actions-20261025; draft constraints remain descriptive and do not imply owner acceptance.
   - R7 adds file-backed catalog preparation; existing queue cancellation, target-scope and borrowed-event lifetimes remain unchanged. Current identities and execution limits are in validation/user-templates-20261025.
   - R4 cutover source/run identities are in validation/r4-client-cutover-20261023. Local compilation and test-host execution are separate evidence; no snapshot/inode action capability or Store acceptance is claimed.
@@ -145,9 +161,10 @@ implementationBindings:
   language: swift
   source:
     repository: https://github.com/SoundBlaster/BuildHunter
-    revision: 84ce408234e3f605933b3cd62bb1ec58c1d80013
+    revision: 195a3eb5755b141596c1f95b595be29010fa02ac
   files:
     owned:
+    - src/git_storage.rs
     - macos/Sources/BuildHunter/Scanning/RustScanEventSource.swift
     - macos/Sources/BuildHunter/Scanning/ScanEvent.swift
     - src/policy_table.rs

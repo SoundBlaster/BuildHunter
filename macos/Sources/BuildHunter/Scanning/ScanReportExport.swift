@@ -48,6 +48,7 @@ struct ScanReportExport: Sendable {
 
     static let schemaVersion = 1
 
+    let gitStorage: Bool
     let rootName: String
     let rootURL: URL?
     let status: Status
@@ -66,7 +67,8 @@ struct ScanReportExport: Sendable {
          tableOrder: [ScanRowComparator], warnings: [String], excludedFilterIDs: Set<String>,
          elapsedSeconds: Double?, generatedAt: Date = Date(), appVersion: String,
          catalogMetadata: ScanCatalogMetadata? = nil, diagnostics: [ScanDiagnostic] = [],
-         resourceUsage: ScanResourceUsage? = nil, ruleProfile: ScanRuleProfile? = nil) {
+         resourceUsage: ScanResourceUsage? = nil, ruleProfile: ScanRuleProfile? = nil, gitStorage: Bool = false) {
+        self.gitStorage = gitStorage || rows.first?.kind == .gitStorage
         self.rootName = rootName
         self.rootURL = rootURL
         self.status = status
@@ -116,7 +118,7 @@ struct ScanReportExport: Sendable {
     /// date are in its name.
     func csv() -> String {
         let identityColumns = catalogMetadata != nil
-        let header = Self.csvHeader + (identityColumns ? ["Target ID", "Catalog Digest", "Path Is Exact"] : [])
+        let header = Self.csvHeader + (gitStorage ? ["Nested"] : []) + (identityColumns ? ["Target ID", "Catalog Digest", "Path Is Exact"] : [])
         var lines = [header.map(Self.csvField).joined(separator: ",")]
         for row in rows {
             let bytes = Self.bytes(of: row.size)
@@ -124,12 +126,13 @@ struct ScanReportExport: Sendable {
                 row.relativePath,
                 absolutePath(of: row) ?? "",
                 row.language,
-                row.kind.rawValue,
+                row.displayKind,
                 bytes.map(String.init) ?? "",
                 bytes.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .binary) } ?? "",
                 Self.sizeState(row.size),
                 row.isSymlink ? "symlink" : "artifact",
             ]
+            if gitStorage { fields.append(row.gitParentID == nil ? "false" : "true") }
             if identityColumns { fields += [row.targetID ?? "", row.catalogDigest ?? "", row.unsafePathPrefix == nil ? "true" : "false"] }
             lines.append(fields.map(Self.csvField).joined(separator: ","))
         }
@@ -160,6 +163,7 @@ struct ScanReportExport: Sendable {
         init(_ report: ScanReportExport) { self.report = report }
 
         enum CodingKeys: String, CodingKey {
+            case scanMode = "scan_mode"
             case schemaVersion = "schema_version", generatedAt = "generated_at", appVersion = "app_version"
             case root, status, totalBytes = "total_bytes", elapsedSeconds = "elapsed_seconds"
             case unmeasuredSymlinks = "unmeasured_symlinks"
@@ -168,8 +172,13 @@ struct ScanReportExport: Sendable {
 
         func encode(to encoder: Encoder) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(report.catalogMetadata == nil && !report.rows.contains(where: \.isSymlink)
-                                 ? ScanReportExport.schemaVersion : 3, forKey: .schemaVersion)
+            if report.gitStorage {
+                try container.encode(4, forKey: .schemaVersion)
+                try container.encode("git", forKey: .scanMode)
+            } else {
+                try container.encode(report.catalogMetadata == nil && !report.rows.contains(where: \.isSymlink)
+                                     ? ScanReportExport.schemaVersion : 3, forKey: .schemaVersion)
+            }
             try container.encode(report.generatedAt, forKey: .generatedAt)
             try container.encode(report.appVersion, forKey: .appVersion)
             try container.encode(report.rootURL?.path ?? report.rootName, forKey: .root)
@@ -208,8 +217,7 @@ struct ScanReportExport: Sendable {
             try container.encode(ScanReportExport.bytes(of: row.size), forKey: .bytes)
             try container.encode(ScanReportExport.sizeState(row.size), forKey: .sizeState)
             try container.encode(row.isSymlink ? "symlink" : "artifact", forKey: .entryType)
-            // The app reports only outermost artifact roots, never nested ones.
-            try container.encode(false, forKey: .nested)
+            try container.encode(row.gitParentID != nil, forKey: .nested)
             try container.encodeIfPresent(row.targetID, forKey: .targetID)
             try container.encodeIfPresent(row.catalogDigest, forKey: .catalogDigest)
             if report.catalogMetadata != nil || row.unsafePathPrefix != nil {
@@ -221,7 +229,7 @@ struct ScanReportExport: Sendable {
     // MARK: Shared values
 
     /// Observed bytes; a partial or changed size is an estimate and still counts.
-    var totalBytes: Int64 { rows.reduce(0) { $0 + (Self.bytes(of: $1.size) ?? 0) } }
+    var totalBytes: Int64 { rows.lazy.filter { $0.gitParentID == nil }.reduce(0) { $0 + (Self.bytes(of: $1.size) ?? 0) } }
 
     func absolutePath(of row: ScanRow) -> String? {
         rootURL.map { row.relativePath == "." ? $0.path : $0.appendingPathComponent(row.relativePath, isDirectory: true).path }
@@ -251,6 +259,7 @@ struct ScanReportExport: Sendable {
         case .cache: "cache"
         case .environment: "environment"
         case .testEnvironment: "test-environment"
+        case .gitStorage: "git-storage"
         }
     }
 }

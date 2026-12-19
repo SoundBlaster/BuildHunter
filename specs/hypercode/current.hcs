@@ -21,7 +21,7 @@ WindowSession:
   boundary_spec: "buildhunter.current.application"
 ReportPresentation:
   source: "macos/Sources/BuildHunter/UI/BuildHunterWindow.swift"
-  implementation: "table/diagram/warnings; warning cells expose context Copy and Finder actions"
+  implementation: "table/diagram/warnings including inclusive Git rows and the repositories-only projection; warning cells expose context Copy and Finder actions"
   folded_into: "buildhunter.current.application"
 FolderActions:
   source: "macos/Sources/BuildHunter/UI/BuildHunterWindow.swift"
@@ -54,6 +54,11 @@ UserTemplateAdmission:
   source: "src/catalog.rs"
   implementation: "trusted built-ins plus bounded external JSON; atomic snapshot or copied diagnostic"
   folded_into: "buildhunter.catalog.snapshot"
+GitStorage:
+  source: "src/git_storage.rs, src/scan_session.rs, src/lib.rs"
+  implementation: "Opt-in Git inventory uses the same measurement engine and reads existing listings plus bounded checkout markers"
+  folded_into: "buildhunter.current.scan"
+  clients: "src/cli.rs and macos/Sources/BuildHunter/Scanning/RustScanEventSource.swift via bh_scan_git_v1"
 Scanner:
   source: "src/lib.rs"
   implementation: "ArtifactHandler ScanHandler plus Hunter ScanEngine/coordinator"
