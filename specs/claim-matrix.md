@@ -1,5 +1,15 @@
 # Claim origin, consumer sufficiency and assembly review
 
+## Git storage inventory (draft, 2026-12-19)
+
+| Consumer | Claim and source | Limits |
+| --- | --- | --- |
+| CLI and Mac | `buildhunter.current.scan/git_inventory` in `src/git_storage.rs` uses the existing scanner and a separate policy. | The user requested free Git scans in the Store edition, discovery and storage details. Marker heuristics, worktree categories and the bounded gitfile read are implementation choices. |
+| Mac bridge | `buildhunter.current.bridge/git_transport` copies parent IDs and storage kinds before Rust returns. | One scan generation. No Git subprocess or pointer resolution. |
+| Window, diagram, export, CLI | `buildhunter.current.application/git_storage_mode` keeps inclusive Git bytes distinct from aggregate totals. | Ordinary catalog admission, exclusions and pricing stay unchanged. Sizes do not establish recoverability. |
+
+These are observed source claims pending owner review. Current evidence and limits are in [progress](specification-progress.md).
+
 ## macOS sandboxed CLI — draft
 
 | Consumer question | Draft obligation / source | Assembly and evidence limits |
