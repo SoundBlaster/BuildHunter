@@ -400,6 +400,7 @@ impl ScanReport {
 }
 
 pub struct ScanControl {
+    growth: scan_budget::FindingGrowth,
     limits: ScanLimits,
     usage: scan_budget::Usage,
     profiling: AtomicBool,
@@ -424,7 +425,9 @@ pub struct ScanWorkTimings {
 
 impl ScanControl {
     pub fn new() -> Self {
-        Self::with_limits(ScanLimits::default())
+        let mut control = Self::with_limits(ScanLimits::default());
+        control.growth.enabled = true;
+        control
     }
 
     /// Select immutable budgets before starting one scan. A control is single-use.
@@ -432,6 +435,7 @@ impl ScanControl {
         limits.validate();
         Self {
             limits,
+            growth: scan_budget::FindingGrowth::default(),
             usage: scan_budget::Usage::default(),
             profiling: AtomicBool::new(false),
             rule_profiling: AtomicBool::new(false),
@@ -445,7 +449,7 @@ impl ScanControl {
     }
 
     pub fn limits(&self) -> ScanLimits {
-        self.limits
+        self.growth.effective(self.limits)
     }
 
     pub fn resource_limit(&self) -> Option<ScanLimit> {
@@ -453,7 +457,7 @@ impl ScanControl {
     }
 
     pub fn resource_usage_json(&self) -> serde_json::Value {
-        self.usage.json(self.limits)
+        self.usage.json(self.limits())
     }
 
     pub(crate) fn exhaust(&self, reason: ScanLimit) {
@@ -1404,12 +1408,11 @@ where
                     .map_or(0, |_| size_updates::ProgressiveSizes::ROW_WEIGHT),
         );
         let limits = self.control.limits;
-        if let Err(reason) = self.finding_budget.admit(
+        if let Err(reason) = self.control.growth.admit(
+            &mut self.finding_budget,
+            limits,
             weight,
-            limits.findings,
-            limits.findings_weight,
-            ScanLimit::Findings,
-            ScanLimit::FindingsWeight,
+            scan_budget::available_memory,
         ) {
             self.control.exhaust(reason);
             return None;

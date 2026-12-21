@@ -265,3 +265,119 @@ mod tests {
         assert_eq!(usage.limit(), Some(ScanLimit::ListingWeight));
     }
 }
+
+/// Only the serial discovery coordinator grows this budget. Other threads
+/// can read the active limits for diagnostics without probing the host.
+#[derive(Default)]
+pub(crate) struct FindingGrowth {
+    pub enabled: bool,
+    step: AtomicU8,
+}
+
+impl FindingGrowth {
+    pub fn effective(&self, mut base: ScanLimits) -> ScanLimits {
+        let step = usize::from(self.step.load(Ordering::Relaxed));
+        base.findings += step * 50_000;
+        base.findings_weight += step * (16 << 20);
+        base
+    }
+
+    pub fn admit(
+        &self,
+        retained: &mut Retention,
+        base: ScanLimits,
+        weight: usize,
+        available: impl Fn() -> Option<u64>,
+    ) -> Result<(), ScanLimit> {
+        loop {
+            let limit = self.effective(base);
+            let rejected = retained.admit(
+                weight,
+                limit.findings,
+                limit.findings_weight,
+                ScanLimit::Findings,
+                ScanLimit::FindingsWeight,
+            );
+            let step = self.step.load(Ordering::Relaxed);
+            if rejected.is_ok()
+                || !self.enabled
+                || step >= 2
+                || available().unwrap_or(0) < (1 + u64::from(step)) << 30
+            {
+                return rejected;
+            }
+            self.step.store(step + 1, Ordering::Relaxed);
+        }
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+pub(crate) fn available_memory() -> Option<u64> {
+    None
+}
+
+#[cfg(target_os = "macos")]
+#[allow(deprecated)]
+pub(crate) fn available_memory() -> Option<u64> {
+    // Fail closed on unsupported or sandbox-denied probes. Free pages
+    // alone are conservative, excluding potentially reclaimable caches.
+    unsafe {
+        let mut pressure = 0i32;
+        let mut len = size_of::<i32>();
+        if libc::sysctlbyname(
+            c"kern.memorystatus_vm_pressure_level".as_ptr(),
+            (&raw mut pressure).cast(),
+            &mut len,
+            std::ptr::null_mut(),
+            0,
+        ) != 0
+            || len != size_of::<i32>()
+            || pressure != 1
+        {
+            return None;
+        }
+        let mut stats = std::mem::zeroed::<libc::vm_statistics64>();
+        let mut count = libc::HOST_VM_INFO64_COUNT;
+        // Hold one host send right for the process lifetime, shared by all scans.
+        static HOST: std::sync::OnceLock<libc::mach_port_t> = std::sync::OnceLock::new();
+        let host = *HOST.get_or_init(|| libc::mach_host_self());
+        let result = libc::host_statistics64(
+            host,
+            libc::HOST_VM_INFO64,
+            (&raw mut stats).cast(),
+            &mut count,
+        );
+        if result != 0 || count != libc::HOST_VM_INFO64_COUNT {
+            return None;
+        }
+        let page = u64::try_from(libc::sysconf(libc::_SC_PAGESIZE)).ok()?;
+        u64::from(stats.free_count).checked_mul(page)
+    }
+}
+
+#[test]
+fn growth_checks_each_threshold_and_retries_once_per_step() {
+    let control = crate::ScanControl::new();
+    let base = ScanLimits::default();
+    let mut rows = Retention {
+        count: 99_000,
+        weight: base.findings_weight,
+    };
+    let growth = &control.growth;
+    assert!(growth.admit(&mut rows, base, 1, || None).is_err());
+    assert!(growth.admit(&mut rows, base, 1, || Some(1 << 30)).is_ok());
+    assert_eq!(rows.count, 99001);
+    rows.count = 150_000;
+    assert!(growth.admit(&mut rows, base, 1, || Some(1 << 30)).is_err());
+    assert!(growth.admit(&mut rows, base, 1, || Some(2 << 30)).is_ok());
+    assert_eq!(control.limits().findings_weight, 64 << 20);
+    rows.count = 200_000;
+    assert!(growth.admit(&mut rows, base, 1, || panic!()).is_err());
+    rows.count = 100_000;
+    assert!(
+        crate::ScanControl::with_limits(base)
+            .growth
+            .admit(&mut rows, base, 1, || panic!())
+            .is_err()
+    );
+}

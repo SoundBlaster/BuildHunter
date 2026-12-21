@@ -1,7 +1,9 @@
 # Scan retention budgets (R5 draft)
 
-Each new ScanControl selects immutable per-scan limits. Rust consumers can use
-`ScanControl::with_limits` before scanning; the CLI/GUI currently use defaults.
+Explicit `ScanControl::with_limits` budgets stay fixed. The default macOS
+control can expand findings and progress together when either limit is reached.
+The current pair is reported by `limits()` and resource metadata. Other budgets
+and other platforms remain fixed.
 These limit retained payloads, not exact allocator overhead or whole-process RSS.
 
 | Retention | Default | Exhaustion |
@@ -10,12 +12,19 @@ These limit retained payloads, not exact allocator overhead or whole-process RSS
 | Worker responses | 16 queued messages, at most 8 active workers | Producer backpressure, receiver drops before join |
 | Directory listing | 65,536 entries per page, 4,096 errors per visit, 8 MiB per page including retained errors | Continue on a full page. Stop if an entry cannot fit or errors exceed the budget. |
 | Optional macOS batch map | 65,536 size/error observations / 8 MiB estimated payload | Explicit prefix limit, stop |
-| Findings + progress | 100,000 / 32 MiB estimated payload | Stop before discovery/event |
+| Findings + progress | 100,000 / 32 MiB initially | Retry with headroom or stop before discovery/event |
 | Warnings | 4,096 / 2 MiB estimated payload | Stop; one reserved summary remains |
 | Plugin diagnostics | 4,096 / 4 MiB estimated payload | Stop before retained clone/event |
 | Pending profile samples | 4,096 × 88-byte numeric samples | Retain newest suffix; count every omission |
 | CLI profile history | 4,096 received samples | Separate rolling eviction count |
 | GUI profile chart | 600 received points | Rolling display; aggregates kept separately |
+
+At normal macOS memory pressure, the coordinator can retry a rejected
+finding at 150,000 / 48 MiB with at least 1 GiB free and then at a hard
+200,000 / 64 MiB with at least 2 GiB free. These conservative thresholds
+use free VM pages only. No extra memory is reserved in advance. Each step
+checks current headroom. Missing information or pressure prevents growth.
+Previously admitted rows remain available. Queue exhaustion still stops a scan.
 
 Most directories need one visit. If the children fill a page, the worker
 retains the classification facts and releases the full page. Once the

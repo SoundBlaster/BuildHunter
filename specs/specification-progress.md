@@ -1,5 +1,36 @@
 # BuildHunter — architecture and specification progress
 
+## Memory-aware finding admission — 2026-12-21
+
+Base `05b29a943a129c9f02d5a218bec5df82cc031cab`, implementation
+`0c504cc8a8c1d64a69065172cfc442c92c991535`. The request covers adaptive
+finding limits without a preference. The two expansion steps, pressure
+check and free-page thresholds are implementation choices in the draft
+`buildhunter.scan.resources` boundary.
+
+Both client=cli and client=gui retain the current HC and HCS bindings.
+ScanResources still owns per-scan policy in src/scan_budget.rs.
+ReportRetention still gates each payload before cloning or publication
+and reserves a final warning on exhaustion. Only the threshold decision
+inside that gate changes. The same ScanControl reports effective limits
+through existing metadata. No new client edge, UI control, work scheduling
+or response protocol is required. WorkAdmission remains fixed and may
+still truncate Git scans independently. Explicit caller budgets stay fixed.
+
+Local validation included 121 Rust library tests, Clippy, Release artifact
+scanning on TB5 with 179,864 rows and five access warnings, and SpecPM
+with zero errors and four existing warnings. The Release MAS composition
+built with sandbox entitlement. Runtime memory probing in that sandbox
+remains unverified. Map review covered the unchanged roles above.
+
+SHA-256 at the implementation revision
+
+- `src/lib.rs` `3b3a52a9c231b6fec4ec6fd5e2a728bf22cfb6bb55d7b9c291e7592fd8b10a89`
+- `src/scan_budget.rs` `f951f8fb3c62abce170c6ffd9408d0c3be603dcaf7bebbdf58178c936bdae1e7`
+- `specs/resource-budget.spec.yaml` `773923331c0c6dfd3695203de851dfe5dd2dd386a3a9050af37c5eb5af1d23be`
+- `specs/hypercode/current.hc` `f4bf0580c5bd7c04acada5313084e87ded9fb5d443be77afff0174eedc06c59e`
+- `specs/hypercode/current.hcs` `6a0d4175240c2b29cb378eac076d1dffe31e00a2f1b5206447a320eb5c851806`
+
 ## Paged listings and artifact sizes — 2026-12-21
 
 Source base `a2b0a16d7becabf7c52363f01cafba60eeec1d84`, implementation
