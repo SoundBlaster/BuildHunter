@@ -315,8 +315,8 @@ mod tests {
 
 mod work;
 pub use work::{
-    QueueLimits, QueueRejection, QueueRejectionReason, QueueSnapshot, ShutdownGuard, WorkQueue,
-    spawn_workers, worker_count,
+    QueueLimits, QueueRejection, QueueRejectionReason, QueueSnapshot, ShutdownGuard, WorkLane,
+    WorkQueue, WorkSchedule, spawn_workers, worker_count,
 };
 
 mod task;
@@ -368,7 +368,9 @@ mod materialization;
 pub use materialization::NonMaterializingIoGuard;
 
 mod assembly;
-pub use assembly::{ScanSession, with_scan_session, with_scan_session_limits};
+pub use assembly::{
+    ScanSession, with_scan_session, with_scan_session_limits, with_scan_session_schedule,
+};
 
 mod coordinator;
 pub use coordinator::{TraversalCoordinator, TraversalHandler, TraversalOutcome, TraversalTasks};

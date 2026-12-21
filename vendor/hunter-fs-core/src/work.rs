@@ -1,13 +1,30 @@
 //! Generic recursive-work coordination. Product selection and result accounting are host-owned.
 use std::{
+    collections::VecDeque,
     sync::{Condvar, Mutex},
     thread,
 };
 
-/// LIFO tasks with optional nonblocking admission limits. Worker count is capped separately. Closing wakes all
-/// waiters, discards pending tasks and rejects new tasks. In-flight work is not
-/// interrupted: workers must use their host's cancellation checks for blocking I/O.
+/// Host-defined classification. The first two lanes favor older tasks,
+/// while the detail lane favors locality in recently expanded subtrees.
+#[derive(Clone, Copy, Debug)]
+pub enum WorkLane {
+    Discovery,
+    Priority,
+    Detail,
+}
+
+/// Queue policy selected before workers start. Classification runs outside
+/// the mutex. The same global admission limits apply to every schedule.
+pub enum WorkSchedule<T> {
+    DepthFirst,
+    Hybrid(fn(&T) -> WorkLane),
+}
+
+/// Closing wakes all waiters, discards pending tasks and rejects new tasks.
+/// In-flight work is not interrupted.
 pub struct WorkQueue<T> {
+    schedule: WorkSchedule<T>,
     state: Mutex<State<T>>,
     ready: Condvar,
 }
@@ -43,10 +60,44 @@ pub struct QueueSnapshot {
     pub peak_weight: usize,
 }
 struct State<T> {
-    tasks: Vec<(T, usize)>,
+    tasks: [VecDeque<(T, usize)>; 3],
+    turn: usize,
     closed: bool,
     limits: QueueLimits,
     snapshot: QueueSnapshot,
+}
+impl<T> State<T> {
+    fn take_next(&mut self, schedule: &WorkSchedule<T>) -> Option<(T, usize)> {
+        use WorkLane::{Detail, Discovery, Priority};
+        if self.snapshot.pending_tasks == 0 {
+            return None;
+        }
+        if matches!(schedule, WorkSchedule::DepthFirst) {
+            return self.tasks[Detail as usize].pop_back();
+        }
+        // Skip empty turns. Even a continuous discovery stream leaves
+        // two turns for priority work and one for details in every seven.
+        const CYCLE: [WorkLane; 7] = [
+            Discovery, Priority, Discovery, Detail, Discovery, Priority, Discovery,
+        ];
+        let pressure = self.snapshot.pending_tasks
+            >= self.limits.max_tasks - self.limits.max_tasks / 4
+            || self.snapshot.pending_weight >= self.limits.max_weight - self.limits.max_weight / 4;
+        loop {
+            let lane = CYCLE[self.turn];
+            self.turn = (self.turn + 1) % CYCLE.len();
+            let tasks = &mut self.tasks[lane as usize];
+            // Reduce frontier expansion near either limit. This is a
+            // heuristic, not a guarantee of successful admission.
+            if let Some(job) = if pressure || matches!(lane, Detail) {
+                tasks.pop_back()
+            } else {
+                tasks.pop_front()
+            } {
+                return Some(job);
+            }
+        }
+    }
 }
 impl<T> Default for WorkQueue<T> {
     fn default() -> Self {
@@ -55,13 +106,18 @@ impl<T> Default for WorkQueue<T> {
 }
 impl<T> WorkQueue<T> {
     pub fn with_limits(limits: QueueLimits) -> Self {
+        Self::with_schedule(limits, WorkSchedule::DepthFirst)
+    }
+    pub fn with_schedule(limits: QueueLimits, schedule: WorkSchedule<T>) -> Self {
         assert!(
             limits.max_tasks > 0 && limits.max_weight > 0,
             "queue limits must be positive"
         );
         Self {
+            schedule,
             state: Mutex::new(State {
-                tasks: Vec::new(),
+                tasks: Default::default(),
+                turn: 0,
                 closed: false,
                 limits,
                 snapshot: QueueSnapshot::default(),
@@ -77,13 +133,17 @@ impl<T> WorkQueue<T> {
             .map_err(|rejected| rejected.task)
     }
     pub fn try_push_weighted(&self, task: T, weight: usize) -> Result<(), QueueRejection<T>> {
+        let lane = match self.schedule {
+            WorkSchedule::DepthFirst => WorkLane::Detail,
+            WorkSchedule::Hybrid(classify) => classify(&task),
+        };
         let mut state = self
             .state
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         let reason = if state.closed {
             Some(QueueRejectionReason::Closed)
-        } else if state.tasks.len() >= state.limits.max_tasks {
+        } else if state.snapshot.pending_tasks >= state.limits.max_tasks {
             Some(QueueRejectionReason::TaskLimit)
         } else if weight
             > state
@@ -99,8 +159,8 @@ impl<T> WorkQueue<T> {
             drop(state);
             return Err(QueueRejection { task, reason });
         }
-        state.tasks.push((task, weight));
-        state.snapshot.pending_tasks = state.tasks.len();
+        state.tasks[lane as usize].push_back((task, weight));
+        state.snapshot.pending_tasks += 1;
         state.snapshot.pending_weight += weight;
         state.snapshot.peak_tasks = state.snapshot.peak_tasks.max(state.snapshot.pending_tasks);
         state.snapshot.peak_weight = state
@@ -126,8 +186,8 @@ impl<T> WorkQueue<T> {
             if state.closed {
                 return None;
             }
-            if let Some((task, weight)) = state.tasks.pop() {
-                state.snapshot.pending_tasks = state.tasks.len();
+            if let Some((task, weight)) = state.take_next(&self.schedule) {
+                state.snapshot.pending_tasks -= 1;
                 state.snapshot.pending_weight -= weight;
                 return Some(task);
             }
@@ -213,6 +273,62 @@ pub fn worker_count(maximum: usize) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn lanes(task: &u8) -> WorkLane {
+        match task / 10 {
+            0 => WorkLane::Discovery,
+            1 => WorkLane::Priority,
+            _ => WorkLane::Detail,
+        }
+    }
+
+    #[test]
+    fn hybrid_rotates_across_lanes_and_skips_empty_ones() {
+        let queue = WorkQueue::with_schedule(QueueLimits::UNBOUNDED, WorkSchedule::Hybrid(lanes));
+        for task in [20, 21, 10, 11, 0, 1, 2, 3, 4] {
+            queue.push(task).unwrap();
+        }
+        for task in [0, 10, 1, 21, 2, 11, 3, 4, 20] {
+            assert_eq!(queue.pop(), Some(task));
+        }
+        assert_eq!(queue.snapshot().pending_weight, 0);
+    }
+
+    #[test]
+    fn hybrid_shares_limits_and_uses_newest_work_under_pressure() {
+        let queue = WorkQueue::with_schedule(
+            QueueLimits {
+                max_tasks: 4,
+                max_weight: 8,
+            },
+            WorkSchedule::Hybrid(lanes),
+        );
+        for task in [1, 2, 10] {
+            queue.try_push_weighted(task, 2).unwrap();
+        }
+        assert_eq!(
+            queue.try_push_weighted(20, 3).unwrap_err().reason,
+            QueueRejectionReason::WeightLimit
+        );
+        assert_eq!(queue.pop(), Some(2));
+        queue.push(20).unwrap();
+        queue.push(3).unwrap();
+        assert_eq!(
+            queue.try_push_weighted(11, 1).unwrap_err().reason,
+            QueueRejectionReason::TaskLimit
+        );
+        queue.close();
+        assert!(queue.pop().is_none());
+        assert_eq!(
+            queue.snapshot(),
+            QueueSnapshot {
+                peak_tasks: 4,
+                peak_weight: 6,
+                ..Default::default()
+            }
+        );
+    }
+
     use std::{
         sync::{
             Arc,

@@ -26,7 +26,15 @@ No live cloud, recursive race, memory or throughput acceptance is inferred.
 
 ## Recursive work coordination
 
-WorkQueue<T> owns a LIFO stack of opaque jobs (unbounded by default). Explicit
+WorkQueue<T> dispatches opaque jobs in LIFO order by default (unbounded).
+Use with_scan_session_schedule or WorkQueue::with_schedule to opt into
+WorkSchedule::Hybrid with a pure host classifier. The queue rotates discovery,
+priority and detail jobs 4:2:1, skipping empty turns. Discovery and priority
+use FIFO and details use LIFO. At 75% of either shared budget all lanes take
+newer work first to limit frontier growth. This controls dispatch order only.
+Hosts can sample SubtreeProgress::bytes without completing a subtree.
+
+Explicit
 QueueLimits add nonblocking count/weight admission. push returns the job when
 closed or full; pop blocks until work or shutdown. close wakes all waiters and drops
 pending jobs outside the mutex; it does not interrupt in-flight operations.

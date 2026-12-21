@@ -89,7 +89,7 @@ dependencies = [
 [[package]]
 name = "hunter-fs"
 version = "0.1.0"
-source = "git+https://github.com/SoundBlaster/Hunter.git?rev=286cebffdac7f1396a8d3dffed8a7d54b2ea34eb#286cebffdac7f1396a8d3dffed8a7d54b2ea34eb"
+source = "git+https://github.com/SoundBlaster/Hunter.git?rev=041d81a4c1607624ba55bed4499f454532f12b1e#041d81a4c1607624ba55bed4499f454532f12b1e"
 dependencies = [
  "hunter-fs-core",
  "libc",

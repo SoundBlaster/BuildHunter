@@ -19,9 +19,24 @@ struct ScanArtifact: Identifiable, Equatable, Sendable {
 
 enum SizeState: Equatable, Sendable {
     case measuring
+    case growing(Int64)
     case measured(Int64)
     case partial(Int64?)
     case notMeasured
+
+    var isMeasuring: Bool {
+        switch self {
+        case .measuring, .growing: true
+        default: false
+        }
+    }
+
+    var bytes: Int64? {
+        switch self {
+        case .measured(let value), .growing(let value), .partial(.some(let value)): value
+        case .measuring, .partial(nil), .notMeasured: nil
+        }
+    }
 }
 
 enum ScanPhase: Equatable, Sendable {
@@ -39,10 +54,16 @@ enum ScanTerminalResult: Equatable, Sendable {
     case failed(String)
 }
 
+struct SizeUpdate: Sendable {
+    let artifactID: UUID
+    let bytes: Int64
+}
+
 enum ScanEvent: Sendable {
     case catalog(generation: UInt64, metadata: ScanCatalogMetadata, rootPathIsExact: Bool)
     case diagnostic(generation: UInt64, diagnostic: ScanDiagnostic, relativePath: String? = nil)
     case discovered(generation: UInt64, artifact: ScanArtifact)
+    case sizes(generation: UInt64, updates: [SizeUpdate])
     case completed(generation: UInt64, artifactID: UUID, bytes: Int64, partial: Bool = false)
     case profile(generation: UInt64, sample: ScanProfileSnapshot)
     case ruleProfile(generation: UInt64, profile: ScanRuleProfile)
@@ -53,7 +74,7 @@ enum ScanEvent: Sendable {
     var generation: UInt64 {
         switch self {
         case .catalog(let generation, _, _), .diagnostic(let generation, _, _),
-             .discovered(let generation, _), .completed(let generation, _, _, _),
+             .discovered(let generation, _), .sizes(let generation, _), .completed(let generation, _, _, _),
              .warning(let generation, _, _), .profile(let generation, _), .ruleProfile(let generation, _), .finished(let generation, _): generation
         }
     }
@@ -140,9 +161,6 @@ struct ScanRowComparator: SortComparator, Sendable {
     }
 
     private func knownBytes(_ size: SizeState) -> Int64? {
-        switch size {
-        case .measured(let bytes), .partial(.some(let bytes)): bytes >= 0 ? bytes : nil
-        case .measuring, .partial(nil), .notMeasured: nil
-        }
+        size.bytes.flatMap { $0 >= 0 ? $0 : nil }
     }
 }

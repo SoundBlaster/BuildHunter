@@ -1,13 +1,13 @@
 {
   "repository": "https://github.com/SoundBlaster/Hunter",
-  "revision": "286cebffdac7f1396a8d3dffed8a7d54b2ea34eb",
+  "revision": "041d81a4c1607624ba55bed4499f454532f12b1e",
   "source_directory": "crates/hunter-fs-core",
   "files": {
     "Cargo.toml": "702db05b06cced8f5bf11172c2af1a5fb0d9073836125a06f3be5911d92f963d",
     "LICENSE": "fbabef436c926f05fe8cbba9b4d377e03f224b89a7c4d235319de1dddef692d1",
-    "README.md": "4a3b9131853f699e8c8e29ee81d24bc86c82be49f3d6f681a7f035a9ef69776a",
+    "README.md": "b963b3fb8fd5ad4aeac23088ec6914ab9b15802e9da24ba633d2bc3a055b3cce",
     "src/admission.rs": "d88e14a775a0980e33162784867891fa2337fb276e21233a67bb5feb6fc43887",
-    "src/assembly.rs": "31088483f5b044e189ef419e3b882824450b9227262c028c33bc2b09d8e372e5",
+    "src/assembly.rs": "7c9dd7ff5fa5d2bcee810cbbcff7d3dec9cfb7f49e5fba1d00823bd2de82d0f3",
     "src/backend.rs": "bf8490a8a3279db49c5b4c9a3cd01e600cedb76a7fe5d0f5c6d72291f93e8bb2",
     "src/batch.rs": "7fe8a7ca0a04380451701e1e4d18d56d4d7f4783a368e66e7dcd675bc44951c1",
     "src/children.rs": "fc062a1499e7f0df31045a218e44b522e13132c571bf3c8838aa11bec8b17230",
@@ -17,7 +17,7 @@
     "src/execution.rs": "20d797a2b498042688902fe22e698bc46455565a23aeaf39e88b4fceb38edbae",
     "src/launch.rs": "e4579e58bd9a0860535edfe3cd9fea16ad90ad8d8b791713c5aa50d41d421ee6",
     "src/ledger.rs": "90830735bf69b022f2d9ba9e1393bef8bfabf0f222934b939a2be3ab02c31a2f",
-    "src/lib.rs": "2a16eafa2806b4e0018aa1f57b25ebd5d7c05eddde9908492fca4aa1496ab5a3",
+    "src/lib.rs": "717519cec55180c984e2eec13cf97ce6920ce82bb5160ac70efcd66cd7cb3c1e",
     "src/lifetime.rs": "74f61ce81c9e78b241bb9fae664f69aee79d684dc14ba212d231cda8ab0018e7",
     "src/listing.rs": "d7c55c14231e9ee38c43f938185793ac7beabb1ffc80c105f7f448ec337a912d",
     "src/materialization.rs": "5d45250d5a7a6c1a7fadb9ad8f49eabd457538a2ec8a6ab3eeff173a029131a2",
@@ -26,10 +26,10 @@
     "src/processing.rs": "d67edcc7150f8ce137256aa85c9577bc59d4dc64b2b85367fdc5a0df9c445f0e",
     "src/scan_access.rs": "ad0d8f66ce2bc01099d9641e4c07863cceca536d4c4af1dff52de257f35957a4",
     "src/session.rs": "1f1b3256d3df6f5ad090901aae752fdf53a60bcb643e32f545ea369a47ee71c4",
-    "src/subtree.rs": "db331af2b8cc66eb9042ffd546696046f0ed86d76e6beaddea313a4740d3a08b",
+    "src/subtree.rs": "5ee75b1d2d5d380783c04b9b98e1497e9a57a6eec1d1c23af2d3297aa8dcc2a3",
     "src/task.rs": "19ec0e3207a010bf602ae022c81746f401b437d83eec492feeef42e31f094d17",
     "src/thread_qos.rs": "0bde6523a2fa41730ceceab6ed5a3cab79b17df77e920929377f2f60d86152e2",
-    "src/work.rs": "9d85a97aad98bb45bf02108f1787a90d357e17472be3b7686e6f34c1afb33fc0",
+    "src/work.rs": "e2d0c3763ef67e7138a343334bb3593d80adba7034b9890c3991da314c5908f3",
     "src/worker.rs": "ad7b0435be5ab44124dca0c7a7fe6e3d5ca2a4ea4c136b47dd2f30c09985faaf"
   }
 }

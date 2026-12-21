@@ -4,11 +4,19 @@ use crate::{
     ScanControl, ScanEvent, ScanOptions, ScanReport, ScanStatus, ScanWarning, materialization,
     profile, run_worker, thread_qos,
 };
-use hunter_fs_core::{EngineLaunch, GuardedSetupError, ScanChannel, with_scan_session_limits};
+use hunter_fs_core::{
+    EngineLaunch, GuardedSetupError, ScanChannel, WorkSchedule, with_scan_session_schedule,
+};
 use std::{
     path::{Path, PathBuf},
     sync::atomic::Ordering,
 };
+
+pub(super) struct Strategies<'a> {
+    pub schedule: WorkSchedule<crate::ListTask>,
+    pub sizes: Option<crate::size_updates::ProgressiveSizes<'a>>,
+    pub legacy_policy: bool,
+}
 
 pub(super) fn run(
     root: &Path,
@@ -26,7 +34,11 @@ pub(super) fn run(
         |path, facts, kind, _| policy(path, facts, kind),
         emit,
         probes,
-        legacy_policy,
+        Strategies {
+            schedule: WorkSchedule::DepthFirst,
+            sizes: None,
+            legacy_policy,
+        },
     )
 }
 
@@ -42,9 +54,15 @@ pub(super) fn run_detailed(
     ) -> CandidateAction,
     mut emit: impl FnMut(&ScanEvent),
     probes: &Probes,
-    legacy_policy: bool,
+    strategies: Strategies<'_>,
 ) -> ScanReport {
-    let result = with_scan_session_limits(
+    let Strategies {
+        schedule,
+        sizes,
+        legacy_policy,
+    } = strategies;
+    let wake = sizes.as_ref().map(|_| profile::PROFILE_INTERVAL);
+    let result = with_scan_session_schedule(
         materialization::Guard::enter,
         || Ok::<_, std::convert::Infallible>(probes),
         MAX_SCAN_WORKERS,
@@ -52,6 +70,7 @@ pub(super) fn run_detailed(
             max_tasks: control.limits.queued_tasks,
             max_weight: control.limits.queued_weight,
         },
+        schedule,
         |backend, session| {
             let probes = *backend;
             let channel = ScanChannel::bounded(control.limits.response_capacity);
@@ -68,7 +87,7 @@ pub(super) fn run_detailed(
                     root,
                     channel,
                     preflight: crate::scan_skip_reason,
-                    wake_interval: profile.map(|_| profile::PROFILE_INTERVAL),
+                    wake_interval: wake.or_else(|| profile.map(|_| profile::PROFILE_INTERVAL)),
                 },
                 move |queue| {
                     thread_qos::apply(worker_qos);
@@ -96,6 +115,7 @@ pub(super) fn run_detailed(
                         probes,
                         artifacts: Vec::new(),
                         progress: Vec::new(),
+                        sizes,
                         warnings: Vec::new(),
                         finding_budget: crate::scan_budget::Retention::default(),
                         warning_budget: crate::scan_budget::Retention::default(),

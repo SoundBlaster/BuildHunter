@@ -109,6 +109,7 @@ struct MigrationParityTests {
                 completed[id] = (bytes, partial)
             case .warning(_, let message, _): warnings.append(message)
             case .finished(_, let result): terminal.append(tag(result))
+            case .sizes: Issue.record("Catalog scans must not send Git size batches")
             case .profile, .ruleProfile: break
             }
         }

@@ -17,6 +17,11 @@ pub struct SubtreeProgress {
     completed: bool,
 }
 impl SubtreeProgress {
+    /// Read the current total without retiring any pending work or completing.
+    pub fn bytes(&self) -> u64 {
+        self.bytes
+    }
+
     /// Units are host-supplied bytes; addition saturates and does not deduplicate.
     pub fn add_bytes(&mut self, bytes: u64) {
         self.bytes = self.bytes.saturating_add(bytes);
@@ -97,6 +102,8 @@ mod tests {
     fn finished_root_waits_for_every_announced_directory() {
         let mut state = SubtreeProgress::default();
         state.add_pending_directory();
+        assert_eq!(state.bytes(), 0);
+        assert!(!state.is_completed());
         state.add_pending_directory();
         state.finish_root();
         assert!(!state.is_ready());
