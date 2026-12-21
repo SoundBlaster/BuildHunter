@@ -85,6 +85,7 @@ struct MigrationParityTests {
         let source = RustScanEventSource(settings: settings)
         let selected = root.appendingPathComponent(tree.scanRoot).standardizedFileURL
         var discovered: [UUID: ScanArtifact] = [:]
+        var growing: [UUID: Int64] = [:]
         var completed: [UUID: (bytes: Int64, partial: Bool)] = [:]
         var warnings: [String] = []
         var terminal: [String] = []
@@ -106,10 +107,17 @@ struct MigrationParityTests {
             case .completed(_, let id, let bytes, let partial):
                 #expect(discovered[id] != nil)
                 #expect(completed[id] == nil)
+                #expect(bytes >= growing[id, default: 0])
                 completed[id] = (bytes, partial)
             case .warning(_, let message, _): warnings.append(message)
             case .finished(_, let result): terminal.append(tag(result))
-            case .sizes: Issue.record("Catalog scans must not send Git size batches")
+            case .sizes(_, let batch):
+                for update in batch {
+                    let id = update.artifactID
+                    #expect(discovered[id]?.isSymlink == false && completed[id] == nil)
+                    #expect(update.bytes > growing[id, default: 0])
+                    growing[id] = update.bytes
+                }
             case .profile, .ruleProfile: break
             }
         }

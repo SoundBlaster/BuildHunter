@@ -3,7 +3,7 @@ kind: BoundarySpec
 metadata:
   id: buildhunter.scan.resources
   title: Per-scan retention and response admission
-  version: 0.1.0-draft.4
+  version: 0.1.0-draft.5
   status: draft
 intent:
   summary: Bound scanner-owned pending payloads and report retention with explicit truncation instead of successful omission.
@@ -25,7 +25,7 @@ requires:
     summary: Nonblocking owned task/estimated-weight admission with typed rejection.
   - id: hunter.fs.directory_listing
     optional: false
-    summary: Ordered bounded entry/error prefix and explicit limit separate from visit outcome.
+    summary: Bounded child pages and retained errors with an explicit limit separate from visit outcome.
   - id: hunter.fs.scan_assembly
     optional: false
     summary: Bounded response transport and receiver release before scoped join.
@@ -47,10 +47,10 @@ constraints:
   statement: Never block the serial coordinator behind work admission. Charge queued task and retained node/path/ancestry estimate. Rejected publication stops traversal; closed queue remains failure. Response producers may block, but receiver drops before queue close/join on stop or panic. Completed ledger slots release immediately; IDs are never reused.
 - id: listing
   level: MUST
-  statement: Bound each portable/scoped listing by entry/error count and estimated payload, inspect its limit independently of visit outcome and stop on truncation. Apply count/weight limits to optional Darwin prepared metadata too. Do not add path fallback or change raw-path/no-follow scope.
+  statement: Bound each portable/scoped child page by entry count and estimated payload including retained errors. Keep error count and error weight across pages of a visit. A full page permits continuation. Stop on an explicit limit such as a single entry that cannot fit, or error exhaustion. Apply count/weight limits to optional Darwin prepared metadata too. Do not add path fallback or change raw-path/no-follow scope.
 - id: retained_reports
   level: MUST
-  statement: Gate findings/progress, warnings and typed diagnostics before retained clone/event publication. Git progressive sizing includes a pending index and queued flag in the estimated weight of each finding. Default catalog and scoped plugin adapters use the same per-scan DiagnosticRetention admission gate; target descriptors are shared immutable values rather than duplicated for each finding. Keep discovered IDs and target maps coherent. Stop on the first rejected payload and reserve one constant-sized explanatory warning after worker join, outside the normal warning quota.
+  statement: Gate findings/progress, warnings and typed diagnostics before retained clone/event publication. Progressive sizing in either mode includes a pending index and queued flag in the estimated weight of each finding. Default catalog and scoped plugin adapters use the same per-scan DiagnosticRetention admission gate; target descriptors are shared immutable values rather than duplicated for each finding. Keep discovered IDs and target maps coherent. Stop on the first rejected payload and reserve one constant-sized explanatory warning after worker join, outside the normal warning quota.
 - id: terminal
   level: MUST
   statement: Limit exhaustion produces Incomplete unless failure or caller cancellation takes precedence. Complete every already-discovered open finding once as partial; do not relabel already-completed independent findings. Publish one Finished last after all workers join; never claim a truncated prefix is a successful full scan.

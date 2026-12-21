@@ -82,6 +82,17 @@ pub trait ScanHandler: Sized {
         state: Self::State,
         listing: &mut DirectoryListing<Self::Context>,
     ) -> ListingAction<Self::Branch>;
+    /// Optionally produce additional child pages after preparation. Each page
+    /// uses local indices and synchronous selected metadata on the same backend.
+    /// The original listing alone owns the directory measurement and completion.
+    /// On rejection stop producing, request host stop and return false.
+    fn route_pages(
+        &mut self,
+        _plan: &BranchPlan<Self::Branch>,
+        _route: impl FnMut(&mut Self, Vec<(PathBuf, crate::EntryType)>) -> bool,
+    ) -> bool {
+        true
+    }
     fn select(
         &mut self,
         branch: &Self::Branch,
@@ -231,6 +242,42 @@ impl<H: ScanHandler, B: FilesystemBackend + ?Sized> TraversalHandler for Adapter
                         // Release the error buffer before routing, matching preparation's
                         // ownership transfer. Hosts must interpret needed errors in prepare.
                         drop(listing.errors);
+                        if !self.host.route_pages(&plan, |host, children| {
+                            let routed = ChildTraversal::new(
+                                children,
+                                listing.context.clone(),
+                                plan.include_directory,
+                            )
+                            .route(&mut Children {
+                                host,
+                                tasks,
+                                branch: &plan.context,
+                            });
+                            if routed.stopped {
+                                return false;
+                            }
+                            if !routed.selected.is_empty() {
+                                SelectedMeasurementPlan {
+                                    path: plan.path.clone(),
+                                    include_directory: false,
+                                    root_metadata: None,
+                                    entries: routed.selected,
+                                }
+                                .resolve(
+                                    self.backend,
+                                    None,
+                                    vec![],
+                                    &mut Measurements {
+                                        host,
+                                        branch: &plan.context,
+                                        finish_directory: false,
+                                    },
+                                );
+                            }
+                            !host.should_stop()
+                        }) {
+                            return;
+                        }
                         let routed = ChildTraversal::new(
                             listing.children,
                             listing.context,
@@ -291,6 +338,7 @@ impl<H: ScanHandler, B: FilesystemBackend + ?Sized> Adapter<'_, H, B> {
             &mut Measurements {
                 host: self.host,
                 branch: &pending.branch,
+                finish_directory: true,
             },
         );
     }
@@ -318,6 +366,7 @@ impl<H: ScanHandler> ChildHandler<H::Context> for Children<'_, '_, H> {
     }
 }
 struct Measurements<'a, H: ScanHandler> {
+    finish_directory: bool,
     host: &'a mut H,
     branch: &'a H::Branch,
 }
@@ -332,7 +381,9 @@ impl<H: ScanHandler> MeasurementHandler<H::Selection> for Measurements<'_, H> {
         self.host.entry_measured(self.branch, entry, metadata);
     }
     fn finish(&mut self) {
-        self.host.finish_directory(self.branch);
+        if self.finish_directory {
+            self.host.finish_directory(self.branch);
+        }
     }
 }
 
@@ -499,6 +550,16 @@ mod tests {
         fn measurement_pending(&mut self, n: usize) {
             self.trace.push(format!("pending:{n}"));
         }
+        fn route_pages(
+            &mut self,
+            _: &BranchPlan<Self::Branch>,
+            mut route: impl FnMut(&mut Self, Vec<(PathBuf, crate::EntryType)>) -> bool,
+        ) -> bool {
+            self.label != "paged"
+                || ["first", "second"]
+                    .into_iter()
+                    .all(|name| route(self, vec![(name.into(), kind(false))]))
+        }
         fn prepare_listing(
             &mut self,
             state: Node,
@@ -664,6 +725,21 @@ mod tests {
         );
         q.close();
         out
+    }
+    #[test]
+    fn pages_measure_files_without_repeating_directory_completion() {
+        let mut h = host("paged");
+        let b = backend();
+        let out = run(
+            &mut h,
+            &b,
+            vec![listed(0, true, vec![]), measured(0, vec![])],
+        );
+        assert_eq!(out.outstanding, 0);
+        assert_eq!(h.value_drops.get(), 2);
+        for label in ["size:directory", "directory-finish"] {
+            assert_eq!(h.trace.iter().filter(|s| s.as_str() == label).count(), 1);
+        }
     }
     #[test]
     fn deferred_root_and_pruned_child_share_ledger_without_retrying_cached_errors() {

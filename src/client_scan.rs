@@ -98,6 +98,26 @@ pub fn scan_client(
     control: &ScanControl,
     emit: impl FnMut(&CatalogScanEvent),
 ) -> CatalogScanReport {
+    scan_client_observing(
+        root,
+        snapshot,
+        options,
+        include_environments,
+        control,
+        emit,
+        None,
+    )
+}
+
+pub(crate) fn scan_client_observing(
+    root: &Path,
+    snapshot: &CatalogSnapshot,
+    options: ScanOptions,
+    include_environments: bool,
+    control: &ScanControl,
+    emit: impl FnMut(&CatalogScanEvent),
+    sizes: Option<crate::size_updates::ProgressiveSizes<'_>>,
+) -> CatalogScanReport {
     struct State {
         selected: Option<Arc<TargetDescriptor>>,
         targets: BTreeMap<u64, Arc<TargetDescriptor>>,
@@ -142,11 +162,11 @@ pub fn scan_client(
         .iter()
         .map(|target| (target.id.as_str(), Arc::new(target.clone())))
         .collect();
-    let report = crate::scan_with_candidate_observer(
+    let report = crate::scan_session::run_detailed(
         root,
         options,
         control,
-        |path, legacy, kind| {
+        |path, legacy, kind, _| {
             let mut state = state_cell.borrow_mut();
             state.selected = None;
             // The two versioned clients historically reject an unavailable node name
@@ -404,6 +424,12 @@ pub fn scan_client(
                 }
             };
             (emit.borrow_mut())(&event);
+        },
+        &crate::Probes::default(),
+        crate::scan_session::Strategies {
+            schedule: hunter_fs_core::WorkSchedule::DepthFirst,
+            sizes,
+            legacy_policy: false,
         },
     );
     let mut state = state_cell.into_inner();

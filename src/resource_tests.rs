@@ -80,7 +80,7 @@ fn finding_count_and_payload_limits_preserve_prefix_and_terminal_order() {
 }
 
 #[test]
-fn one_large_directory_stops_at_an_explicit_listing_limit() {
+fn an_entry_that_cannot_fit_still_stops_with_an_explicit_limit() {
     let tree = tests::TempTree::new();
     for i in 0..100 {
         fs::write(tree.0.join(format!("{i}.pyc")), b"data").unwrap();
@@ -88,7 +88,7 @@ fn one_large_directory_stops_at_an_explicit_listing_limit() {
     for (limits, reason) in [
         (
             ScanLimits {
-                listing_entries: 2,
+                listing_entries: 0,
                 ..Default::default()
             },
             ScanLimit::ListingEntries,
@@ -112,6 +112,181 @@ fn one_large_directory_stops_at_an_explicit_listing_limit() {
         assert!(usage["peakListingEntries"].as_u64().unwrap() <= limits.listing_entries as u64);
         assert!(usage["peakListingWeight"].as_u64().unwrap() <= limits.listing_weight as u64);
         terminal(&events, ScanStatus::Incomplete);
+    }
+}
+
+#[test]
+fn paged_markers_children_and_totals_match_single_listing() {
+    let tree = tests::TempTree::new();
+    let target = tree.0.join("target");
+    fs::create_dir_all(target.join("inner")).unwrap();
+    fs::write(target.join("inner/compiled"), [3; 4096]).unwrap();
+    for i in 0..70 {
+        fs::write(target.join(format!("file{i}")), [1; 128]).unwrap();
+        fs::write(tree.0.join(format!("{i}.pyc")), b"foo").unwrap();
+    }
+    fs::write(tree.0.join("Cargo.toml"), b"").unwrap();
+    let mut reference = None;
+    for limits in [
+        ScanLimits::default(),
+        ScanLimits {
+            listing_entries: 2,
+            response_capacity: 0,
+            ..Default::default()
+        },
+        ScanLimits {
+            listing_weight: 1024,
+            ..Default::default()
+        },
+    ] {
+        let control = ScanControl::with_limits(limits);
+        let mut events = vec![];
+        let report = scan_with_policy(
+            &tree.0,
+            ScanOptions {
+                apparent_size: true,
+            },
+            &control,
+            classify,
+            |e| events.push(e.clone()),
+        );
+        assert_eq!(report.status, ScanStatus::Completed);
+        assert_eq!(control.resource_limit(), None);
+        terminal(&events, ScanStatus::Completed);
+        let usage = control.resource_usage_json();
+        assert!(usage["peakListingEntries"].as_u64().unwrap() <= limits.listing_entries as u64);
+        assert!(usage["peakListingWeight"].as_u64().unwrap() <= limits.listing_weight as u64);
+        let inventory = report
+            .artifacts
+            .iter()
+            .map(|a| (a.relative_path.clone(), a.bytes, a.partial))
+            .collect::<BTreeSet<_>>();
+        assert_eq!(inventory.len(), 71);
+        assert_eq!(report.artifacts.len(), inventory.len());
+        assert!(
+            inventory
+                .iter()
+                .any(|(p, b, _)| p.ends_with("target") && *b >= 4096 + 70 * 128)
+        );
+        assert_eq!(
+            reference.get_or_insert_with(|| inventory.clone()),
+            &inventory
+        );
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_directory_replaced_by_a_link_before_replay_is_not_traversed() {
+    let tree = tests::TempTree::new();
+    let external = tests::TempTree::new();
+    let dir = tree.0.join(".build");
+    fs::create_dir(&dir).unwrap();
+    fs::write(dir.join("first"), b"one").unwrap();
+    fs::write(dir.join("second"), b"two").unwrap();
+    fs::write(external.0.join("outside.pyc"), [8; 4096]).unwrap();
+    let outside = external.0.clone();
+    let moved = external.0.join("old");
+    let control = ScanControl::with_limits(ScanLimits {
+        listing_entries: 1,
+        ..Default::default()
+    });
+    let probes = Probes {
+        hook: Some(Box::new(move |point, path| {
+            if point == ProbePoint::Listed && path == dir {
+                fs::rename(path, &moved)?;
+                std::os::unix::fs::symlink(&outside, path)?;
+            }
+            Ok(())
+        })),
+        ..Probes::default()
+    };
+    let report = scan_with_probes(
+        &tree.0,
+        ScanOptions {
+            apparent_size: true,
+        },
+        &control,
+        classify,
+        |_| {},
+        &probes,
+    );
+    assert_eq!(report.status, ScanStatus::Incomplete);
+    assert_eq!(report.artifacts.len(), 1);
+    assert!(report.artifacts[0].partial);
+    assert!(report.total_bytes() < 4096);
+    assert!(
+        report
+            .warnings
+            .iter()
+            .any(|w| w.message.contains("replaced"))
+    );
+}
+
+#[test]
+fn paged_catalog_updates_are_monotonic_and_stop_is_partial() {
+    use crate::{
+        catalog::{CatalogSnapshot, ClientProfile},
+        client_scan::{CatalogScanEvent, scan_client_observing},
+        size_updates::ProgressiveSizes,
+    };
+    let tree = tests::TempTree::new();
+    let dir = tree.0.join(".build");
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(tree.0.join("Package.swift"), b"").unwrap();
+    for i in 0..12 {
+        fs::write(dir.join(format!("part{i}")), [1; 4096]).unwrap();
+    }
+    let snapshot = CatalogSnapshot::basic(ClientProfile::GuiV1, &[]).unwrap();
+    for cancel in [false, true] {
+        let control = ScanControl::with_limits(ScanLimits {
+            listing_entries: 2,
+            ..Default::default()
+        });
+        let mut updates = vec![];
+        let mut completed = vec![];
+        let sizes = ProgressiveSizes::new(Duration::ZERO, |rows| {
+            updates.extend_from_slice(rows);
+            if cancel {
+                control.cancel();
+            }
+        });
+        let report = scan_client_observing(
+            &tree.0,
+            &snapshot,
+            ScanOptions {
+                apparent_size: true,
+            },
+            false,
+            &control,
+            |event| {
+                if let CatalogScanEvent::ArtifactCompleted { id, bytes, partial } = event {
+                    completed.push((*id, *bytes, *partial));
+                }
+            },
+            Some(sizes),
+        );
+        assert_eq!(
+            report.status,
+            if cancel {
+                ScanStatus::Cancelled
+            } else {
+                ScanStatus::Completed
+            }
+        );
+        assert_eq!(completed.len(), 1);
+        let (id, total, partial) = completed[0];
+        assert_eq!(partial, cancel);
+        assert!(!updates.is_empty());
+        assert!(
+            updates
+                .iter()
+                .all(|v| v.artifact_id == id && v.bytes > 0 && v.bytes <= total)
+        );
+        assert!(updates.windows(2).all(|v| v[0].bytes < v[1].bytes));
+        if !cancel {
+            assert!(total >= 12 * 4096);
+        }
     }
 }
 
@@ -352,10 +527,11 @@ fn scoped_backend_uses_the_same_listing_retention_limits_without_path_fallback()
         |_, facts, _| classify(facts),
         |e| events.push(e.clone()),
     );
-    assert_eq!(report.status, ScanStatus::Incomplete);
-    assert_eq!(control.resource_limit(), Some(ScanLimit::ListingEntries));
-    assert!(report.artifacts.is_empty());
-    terminal(&events, ScanStatus::Incomplete);
+    assert_eq!(report.status, ScanStatus::Completed);
+    assert_eq!(control.resource_limit(), None);
+    assert_eq!(report.artifacts.len(), 10);
+    assert_eq!(control.resource_usage_json()["peakListingEntries"], 1);
+    terminal(&events, ScanStatus::Completed);
 }
 
 #[test]

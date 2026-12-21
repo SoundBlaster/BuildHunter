@@ -1,5 +1,12 @@
 # Claim origin, consumer sufficiency and assembly review
 
+## Large directories and progressive artifact sizes (draft, 2026-12-21)
+
+| Consumer | Claim and source | Limits |
+| --- | --- | --- |
+| Portable and scoped hosts | `directory_listing`, `paged_directories` and `buildhunter.scan.resources/listing` preserve bounded child pages, whole-directory classification and single completion. | Two visits can observe different live trees. Other quotas still apply. |
+| Catalog window | `size_observer`, `catalog_progress` and `artifact_progress` connect absolute byte batches to measuring rows via the existing channel. | Publication is opportunistic. Depth-first dispatch and final-only API v1 remain available. |
+
 ## Rolling scan profile (draft, 2026-12-21)
 
 | Consumer | Claim and source | Limits |

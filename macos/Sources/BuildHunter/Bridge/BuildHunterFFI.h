@@ -136,6 +136,12 @@ typedef struct BHSizeUpdate {
     uint64_t bytes;
 } BHSizeUpdate;
 typedef void (*BHSizeCallback)(void *context, const BHSizeUpdate *updates, size_t count);
+/* Same events as catalog v1. Optional absolute sizes are valid only during
+ * the callback and precede the matching completion. */
+int32_t bh_scan_catalog_v2(void *control, const void *catalog, const uint8_t *root,
+                           size_t root_len, uint8_t apparent_size,
+                           uint8_t include_environments, BHCatalogEventCallback callback,
+                           BHSizeCallback sizes, void *context);
 int32_t bh_scan_git_v2(void *control, const uint8_t *root, size_t root_len,
                        uint32_t traversal, BHGitEventCallback callback,
                        BHSizeCallback sizes, void *context);

@@ -1,9 +1,11 @@
 //! Catalog event ABI 1. Descriptors come from the immutable metadata snapshot;
 //! discoveries carry stable target IDs, with no per-candidate Swift policy callback.
+pub use crate::size_updates::{BHSizeUpdate, SizeCallback};
 use crate::{
     BHScanEvent, ScanControl, ScanOptions, ScanStatus,
     catalog::{CATALOG_ABI_VERSION, CatalogSnapshot},
-    client_scan::{CatalogDiagnostic, CatalogScanEvent, scan_client},
+    client_scan::{CatalogDiagnostic, CatalogScanEvent, scan_client_observing},
+    size_updates::ffi_sizes,
 };
 use std::{ffi::c_void, ptr};
 
@@ -52,6 +54,37 @@ pub unsafe extern "C" fn bh_scan_catalog_v1(
     callback: Option<BHCatalogEventCallback>,
     context: *mut c_void,
 ) -> i32 {
+    unsafe {
+        bh_scan_catalog_v2(
+            control,
+            catalog,
+            root,
+            root_len,
+            apparent_size,
+            include_environments,
+            callback,
+            None,
+            context,
+        )
+    }
+}
+
+/// Optional absolute size batches for open findings, with unchanged v1 events.
+/// # Safety
+/// The v1 lifetime and cancellation rules also apply to the optional size
+/// observer. Copy each batch synchronously before returning.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bh_scan_catalog_v2(
+    control: *mut ScanControl,
+    catalog: *const CatalogSnapshot,
+    root: *const u8,
+    root_len: usize,
+    apparent_size: u8,
+    include_environments: u8,
+    callback: Option<BHCatalogEventCallback>,
+    size_callback: Option<SizeCallback>,
+    context: *mut c_void,
+) -> i32 {
     let (Some(control), Some(catalog), Some(callback)) = (
         unsafe { control.as_ref() },
         unsafe { catalog.as_ref() },
@@ -80,7 +113,7 @@ pub unsafe extern "C" fn bh_scan_catalog_v1(
         unsafe {
             callback(context, &start);
         }
-        let report = scan_client(
+        let report = scan_client_observing(
             &root,
             catalog,
             ScanOptions {
@@ -156,6 +189,7 @@ pub unsafe extern "C" fn bh_scan_catalog_v1(
                     callback(context, &ffi);
                 }
             },
+            unsafe { ffi_sizes(size_callback, context) },
         );
         crate::status_code(report.status)
     }));

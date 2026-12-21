@@ -44,7 +44,34 @@ pub fn collect_directory_events_with_limits<Context>(
     context: Context,
     limits: ListingLimits,
     visit: impl FnOnce(&mut dyn FnMut(DirectoryEvent), &dyn Fn() -> bool) -> DirectoryVisit,
+    observe: impl FnMut(&Path, crate::EntryType, &mut Context) -> io::Result<()>,
+) -> BoundedDirectoryListing<Context> {
+    collect(context, limits, visit, observe, None)
+}
+
+type Flush<'a> = dyn FnMut(Vec<(std::path::PathBuf, crate::EntryType)>, usize) + 'a;
+
+/// Like the prefix collector, but deliver full nonempty child pages synchronously
+/// before accepting the next entry. The returned listing holds the last page.
+/// Context, errors and their weight persist across pages. The weight passed to
+/// flush includes retained errors. Consumers must release pages and poll their
+/// own cancellation flag in visit. An individual oversized entry still fails.
+pub fn collect_directory_event_pages<Context>(
+    context: Context,
+    limits: ListingLimits,
+    visit: impl FnOnce(&mut dyn FnMut(DirectoryEvent), &dyn Fn() -> bool) -> DirectoryVisit,
+    observe: impl FnMut(&Path, crate::EntryType, &mut Context) -> io::Result<()>,
+    mut flush: impl FnMut(Vec<(std::path::PathBuf, crate::EntryType)>, usize),
+) -> BoundedDirectoryListing<Context> {
+    collect(context, limits, visit, observe, Some(&mut flush))
+}
+
+fn collect<Context>(
+    context: Context,
+    limits: ListingLimits,
+    visit: impl FnOnce(&mut dyn FnMut(DirectoryEvent), &dyn Fn() -> bool) -> DirectoryVisit,
     mut observe: impl FnMut(&Path, crate::EntryType, &mut Context) -> io::Result<()>,
+    mut flush: Option<&mut Flush<'_>>,
 ) -> BoundedDirectoryListing<Context> {
     let mut listing = DirectoryListing {
         children: Vec::new(),
@@ -53,48 +80,72 @@ pub fn collect_directory_events_with_limits<Context>(
     };
     let limit = std::cell::Cell::new(None);
     let mut retained_weight = 0;
+    let mut child_weight = 0;
     let visit = visit(
         &mut |event| {
             if limit.get().is_some() {
                 return;
             }
-            match event {
-                DirectoryEvent::Error { path, error } => retain_error(
-                    &mut listing,
-                    path,
-                    error,
-                    limits,
-                    &mut retained_weight,
-                    &limit,
-                ),
+            let (path, error) = match event {
+                DirectoryEvent::Error { path, error } => (path, error),
                 DirectoryEvent::Entry { path, file_type } => {
-                    if listing.children.len() >= limits.max_entries {
-                        limit.set(Some(ListingLimit::Entries));
-                        return;
-                    }
                     let weight = path
                         .capacity()
                         .saturating_add(
                             std::mem::size_of::<(std::path::PathBuf, crate::EntryType)>(),
                         );
-                    if weight > limits.max_weight.saturating_sub(retained_weight) {
-                        limit.set(Some(ListingLimit::Weight));
-                        return;
+                    let full = listing.children.len() >= limits.max_entries;
+                    if full || weight > limits.max_weight.saturating_sub(retained_weight) {
+                        if let Some(send) = &mut flush
+                            && !listing.children.is_empty()
+                        {
+                            send(std::mem::take(&mut listing.children), retained_weight);
+                            retained_weight -= child_weight;
+                            child_weight = 0;
+                        } else {
+                            limit.set(Some(if full {
+                                ListingLimit::Entries
+                            } else {
+                                ListingLimit::Weight
+                            }));
+                            return;
+                        }
+                        if weight > limits.max_weight.saturating_sub(retained_weight) {
+                            limit.set(Some(ListingLimit::Weight));
+                            return;
+                        }
                     }
                     retained_weight += weight;
-                    if let Err(error) = observe(&path, file_type, &mut listing.context) {
-                        retain_error(
-                            &mut listing,
-                            path.clone(),
-                            error,
-                            limits,
-                            &mut retained_weight,
-                            &limit,
-                        );
-                    }
+                    child_weight += weight;
+                    let result = observe(&path, file_type, &mut listing.context);
+                    let failure = result.err().map(|e| (path.clone(), e));
                     listing.children.push((path, file_type));
+                    let Some(failure) = failure else { return };
+                    failure
                 }
+            };
+            if listing.errors.len() >= limits.max_errors {
+                limit.set(Some(ListingLimit::Errors));
+                return;
             }
+            let cost = path
+                .capacity()
+                .saturating_add(std::mem::size_of::<(std::path::PathBuf, io::Error)>())
+                .saturating_add(error.to_string().len());
+            if cost > limits.max_weight.saturating_sub(retained_weight)
+                && let Some(send) = &mut flush
+                && !listing.children.is_empty()
+            {
+                send(std::mem::take(&mut listing.children), retained_weight);
+                retained_weight -= child_weight;
+                child_weight = 0;
+            }
+            if cost > limits.max_weight.saturating_sub(retained_weight) {
+                limit.set(Some(ListingLimit::Weight));
+                return;
+            }
+            retained_weight += cost;
+            listing.errors.push((path, error));
         },
         &|| limit.get().is_some(),
     );
@@ -104,30 +155,6 @@ pub fn collect_directory_events_with_limits<Context>(
         limit: limit.get(),
         retained_weight,
     }
-}
-
-fn retain_error<Context>(
-    listing: &mut DirectoryListing<Context>,
-    path: std::path::PathBuf,
-    error: io::Error,
-    limits: ListingLimits,
-    weight: &mut usize,
-    limit: &std::cell::Cell<Option<ListingLimit>>,
-) {
-    if listing.errors.len() >= limits.max_errors {
-        limit.set(Some(ListingLimit::Errors));
-        return;
-    }
-    let cost = path
-        .capacity()
-        .saturating_add(std::mem::size_of::<(std::path::PathBuf, io::Error)>())
-        .saturating_add(error.to_string().len());
-    if cost > limits.max_weight.saturating_sub(*weight) {
-        limit.set(Some(ListingLimit::Weight));
-        return;
-    }
-    *weight += cost;
-    listing.errors.push((path, error));
 }
 
 /// Portable equivalent of the bounded event collector; preserves open/iterator/type
@@ -215,6 +242,42 @@ mod tests {
         path::{Path, PathBuf},
         sync::atomic::{AtomicUsize, Ordering},
     };
+    #[test]
+    fn pages_keep_context_order_and_error_budget() {
+        let tree = Tree::new();
+        for name in ["a", "b", "c", "d", "e"] {
+            fs::write(tree.0.join(name), b"x").unwrap();
+        }
+        let mut pages = vec![];
+        let result = super::collect_directory_event_pages(
+            0,
+            ListingLimits {
+                max_entries: 2,
+                max_errors: 1,
+                ..ListingLimits::UNBOUNDED
+            },
+            |emit, stop| crate::visit_directory(&tree.0, Ok(tree.entries()), stop, emit),
+            |_, _, n| {
+                *n += 1;
+                if *n == 1 || *n == 5 {
+                    Err(io::ErrorKind::PermissionDenied.into())
+                } else {
+                    Ok(())
+                }
+            },
+            |page, _| pages.push(page),
+        );
+        assert_eq!(result.limit, Some(ListingLimit::Errors));
+        assert_eq!(result.listing.errors.len(), 1);
+        assert_eq!(result.listing.context, 5);
+        pages.push(result.listing.children);
+        assert_eq!(pages.iter().map(Vec::len).collect::<Vec<_>>(), [2, 2, 1]);
+        assert_eq!(
+            pages.into_iter().flatten().map(|p| p.0).collect::<Vec<_>>(),
+            ["a", "b", "c", "d", "e"].map(|s| tree.0.join(s))
+        );
+    }
+
     struct Tree(PathBuf);
     impl Tree {
         fn new() -> Self {
