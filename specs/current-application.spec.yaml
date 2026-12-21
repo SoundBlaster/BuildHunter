@@ -3,7 +3,7 @@ kind: BoundarySpec
 metadata:
   id: buildhunter.current.application
   title: Current client assembly
-  version: 0.1.0-draft.10
+  version: 0.1.0-draft.11
   status: draft
 intent:
   summary: Assemble CLI reports and independent macOS scan windows from scanner events with explicit user actions
@@ -49,6 +49,12 @@ interfaces:
         operations are separate adapters.
   outbound: []
 constraints:
+- id: artifact_progress
+  level: MUST
+  statement: Ordinary artifact scans use depth-first scheduling with progressive sizes.
+    Accept only increasing absolute totals on open measuring rows of this generation.
+    Use the same provisional display, sorting, diagram and partial Stop handling as
+    Git scans. Never assign a measured size to an unmeasured symlink.
 - id: git_storage_mode
   level: MUST
   statement: Default to build artifacts. The window Git selector rescans an existing folder

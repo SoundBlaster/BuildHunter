@@ -8,7 +8,7 @@ These limit retained payloads, not exact allocator overhead or whole-process RSS
 | --- | --- | --- |
 | Queued directories | 65,536 tasks / 32 MiB estimated task+node payload | Nonblocking rejection, stop |
 | Worker responses | 16 queued messages, at most 8 active workers | Producer backpressure, receiver drops before join |
-| Each directory listing | 65,536 entries / 4,096 errors / 8 MiB estimated payload | Explicit prefix limit, stop |
+| Directory listing | 65,536 entries per page, 4,096 errors per visit, 8 MiB per page including retained errors | Continue on a full page. Stop if an entry cannot fit or errors exceed the budget. |
 | Optional macOS batch map | 65,536 size/error observations / 8 MiB estimated payload | Explicit prefix limit, stop |
 | Findings + progress | 100,000 / 32 MiB estimated payload | Stop before discovery/event |
 | Warnings | 4,096 / 2 MiB estimated payload | Stop; one reserved summary remains |
@@ -16,6 +16,13 @@ These limit retained payloads, not exact allocator overhead or whole-process RSS
 | Pending profile samples | 4,096 × 88-byte numeric samples | Retain newest suffix; count every omission |
 | CLI profile history | 4,096 received samples | Separate rolling eviction count |
 | GUI profile chart | 600 received points | Rolling display; aggregates kept separately |
+
+Most directories need one visit. If the children fill a page, the worker
+retains the classification facts and releases the full page. Once the
+directory is classified, the coordinator visits it again unless pruned.
+It routes at most 512 entries at a time and counts the directory itself
+once. A changing directory can differ between visits. The same access
+backend handles both visits. No temporary files are written to the tree.
 
 The first exhausted limit is stable across workers. After join a reserved small
 warning explains why scanning stopped. Status is incomplete unless cancellation

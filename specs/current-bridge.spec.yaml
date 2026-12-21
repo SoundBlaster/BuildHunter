@@ -3,7 +3,7 @@ kind: BoundarySpec
 metadata:
   id: buildhunter.current.bridge
   title: Rust/Swift scan session bridge
-  version: 0.1.0-draft.7
+  version: 0.1.0-draft.8
   status: draft
 intent:
   summary: Carry borrowed Rust scan events into a cancellable Swift stream while owning control handles, settings
@@ -11,7 +11,7 @@ intent:
 scope:
   boundedContext: module_recovery_and_design
   includes:
-  - bh_scan_catalog_v1, catalog metadata/target IDs/diagnostics, RustScanEventSource, ScanEventChannel and job/context ownership.
+  - bh_scan_catalog_v1 and bh_scan_catalog_v2, catalog metadata/target IDs/diagnostics, RustScanEventSource, ScanEventChannel and job/context ownership.
   - Retained numeric bh_scan / finite policy table for compatibility, not default GUI decisions.
   excludes:
   - Lossless GUI identity for arbitrary non-UTF-8 paths.
@@ -51,6 +51,12 @@ interfaces:
       summary: stop(generation:) cancels ordinary events and returns an independent at-most-one terminal catalog/rule-profile snapshot stream. Completion is asynchronous and does not wait on MainActor.
   outbound: []
 constraints:
+- id: catalog_progress
+  level: MUST
+  statement: The window passes the same synchronous size observer to bh_scan_catalog_v2
+    as for Git scans. Copy at most 256 absolute totals per batch before returning.
+    Scope updates to the captured generation. Keep catalog event version 1, the
+    frozen target snapshot, and the original final-only v1 entrypoint.
 - id: git_transport
   level: MUST
   statement: For Git mode call bh_scan_git_v2 with the standard control lifetime and

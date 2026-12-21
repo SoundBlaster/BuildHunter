@@ -4,7 +4,8 @@ The Mac window uses `GitScanStrategies(traversal: .hybrid, sizes: .progressive)`
 by default. Inject a different value into `WindowScanModel` or
 `RustScanEventSource` before scanning. The two switches are independent.
 The CLI uses the same hybrid scheduler and produces a final report.
-Ordinary build-artifact scans keep the previous scheduling and event stream.
+Ordinary build-artifact scans keep depth-first scheduling and now use the
+same progressive size observer in the macOS window.
 
 | Choice | Behavior |
 | --- | --- |

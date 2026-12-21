@@ -1,5 +1,50 @@
 # BuildHunter — architecture and specification progress
 
+## Paged listings and artifact sizes — 2026-12-21
+
+Source base `a2b0a16d7becabf7c52363f01cafba60eeec1d84`, implementation
+`0d5d126e2c2a81f07d55ffbb359461b06f82d822`, Hunter
+`ff3c5918adf66747ba510934900389d209e25112` (Hunter #32).
+The request covered bounded processing of wide directories and early size
+updates for ordinary scans. The second visit, 512-entry replay batches and
+shared size observer are implementation choices. The updated contracts are drafts.
+
+The existing OrderedCollection, HunterDirectoryListing, Scanner,
+CatalogEventTransport and RustSwiftBridge roles own this change. See
+`paged_directories`, `directory_listing`, `listing`, `size_observer`,
+`catalog_progress` and `artifact_progress`. Selection, worker responses,
+generation filtering, marker scope, Git scheduling, cancellation and single
+completion retain their prior obligations. Earlier R5 truncation and catalog
+v1-only evidence describes the previous implementation. The worker's first
+visit now retains classification facts even when it releases child pages.
+A live tree can change before replay. No snapshot guarantee is implied.
+
+Local arm64 checks with Rust 1.100.1 included `cargo fmt --all`, all-feature
+Clippy with warnings denied and all-feature tests for build-hunter and
+hunter-fs-core (276 each in debug and release). Both vendor checks, 22 scoped
+scanner integration tests, 18 CLI checks and 191 Debug BuildHunterTests
+passed during development. Xcode used the local scheme and per-command
+macro validation bypass. No local UI runner result is claimed.
+
+Release C callback comparison against the base with built-in GUI rules,
+profiling and default limits, alternating five runs per mode after warm-up
+on an external SSD. All six completed datasets matched on paths, target IDs,
+bytes and partial flags. On a single 64 MiB artifact with 18,432 empty leaf
+directories, median time to nonzero bytes fell from 194.46 ms to 25.03 ms
+and total time changed from 194.52 ms to 204.26 ms. Across 120 projects,
+total time changed from 245.25 ms to 241.15 ms. The four existing build
+trees showed mixed timings. These results measure publication before UI
+rendering. A separate live-tree test crossed the old 8 MiB listing stop
+without raising the budget. The global finding limit still applies.
+
+Hypercode parse and validate with current HCS for client=cli and client=gui
+passed. SHA-256 of HC, HCS and the local Hypercode executable respectively
+`f4bf0580c5bd7c04acada5313084e87ded9fb5d443be77afff0174eedc06c59e`,
+`6a0d4175240c2b29cb378eac076d1dffe31e00a2f1b5206447a320eb5c851806`,
+`f9631fa8c2dcfe6c1afd57c4919617e13e84838bfc289fb94440740231684e76`.
+SpecPM 0.2.0 `make specpm-validate` passed with zero errors and four
+existing warnings. Structural checks alone cannot establish runtime behavior.
+
 ## Hybrid Git inventory — 2026-12-21
 
 Source base `eb72cc9a5f3c664785309f9c31b1bce628524338`, implementation

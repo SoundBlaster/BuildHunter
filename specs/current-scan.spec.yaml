@@ -3,7 +3,7 @@ kind: BoundarySpec
 metadata:
   id: buildhunter.current.scan
   title: Current scanner mechanics
-  version: 0.1.0-draft.24
+  version: 0.1.0-draft.25
   status: draft
 intent:
   summary: Observe policy-selected filesystem roots with streaming sizes, warnings, cancellation and optional process
@@ -244,12 +244,23 @@ constraints:
 - id: directory_listing
   level: MUST
   statement: Open the directory through guarded Probes and collect entries/errors via
-    Hunter collect_directory. Invoke local observe_legacy_marker per successful entry
+    Hunter collect_directory_event_pages. Invoke local observe_legacy_marker per successful entry
     before storing it, without delaying marker I/O until after enumeration. Regular
     recognized files and intentional symlink-marker following retain their prior
     bit/error behavior. Retain child/context on observer error; disabled legacy
     policy performs no marker probes. Preserve visitor order/stop/outcome semantics
     and invoke the test post-list hook after all outcomes except OpenFailed.
+- id: paged_directories
+  level: MUST
+  statement: Keep the single listing path when the directory fits. On rollover retain
+    legacy and physical Git marker facts across pages. Classify the directory once
+    after the first visit. Only for Traverse reopen through the same guarded backend
+    and route children of that second visit once, in pages of at most 512 entries.
+    Preserve admission checks, errors, partial results and cancellation. Reconcile
+    selected files immediately with page-local indices. Only the original task owns
+    directory bytes, completion and any promised worker response. A fresh visit can
+    observe filesystem changes. A portable metadata check before reopening rejects
+    observed replacement links but provides no atomic pathname guarantee.
 - id: measurement_backend
   level: MUST
   statement: WorkerAdapter times measurement::measure_directory; local MetadataBackend
@@ -433,6 +444,14 @@ evidence:
   kind: source
   path: vendor/hunter-fs-core/src/worker.rs
   supports: [constraints.directory_worker, constraints.scan_lifetime, constraints.cloud_guard, scope]
+- id: paged_source
+  kind: source
+  path: src/directory_pages.rs
+  supports: [constraints.directory_listing, constraints.paged_directories]
+- id: paged_tests
+  kind: test
+  path: src/resource_tests.rs
+  supports: [constraints.paged_directories]
 - id: hunter_listing_source
   kind: source
   path: vendor/hunter-fs-core/src/listing.rs

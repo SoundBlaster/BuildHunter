@@ -119,7 +119,7 @@ FilterCatalog:
   implementation: "validated plugin target descriptors; legacy JSON supplies ordering/matching hints only"
   folded_into: "buildhunter.current.classification"
 RustSwiftBridge:
-  implementation: "catalog handle through return; copied metadata/diagnostics and separate exact warning paths; lossy action guard"
+  implementation: "catalog handle through return; shared size batch callback, copied metadata/diagnostics and separate exact warning paths; lossy action guard"
   source: "macos/Sources/BuildHunter/Scanning/RustScanEventSource.swift"
   boundary_spec: "buildhunter.current.bridge"
 PolicyTable:
@@ -160,7 +160,7 @@ CandidateObservation:
 HunterPortable:
   source: "vendor/hunter-fs-core/src/lib.rs"
   upstream_repository: "SoundBlaster/Hunter"
-  upstream_revision: "041d81a4c1607624ba55bed4499f454532f12b1e"
+  upstream_revision: "ff3c5918adf66747ba510934900389d209e25112"
   boundary_spec: "hunter.fs.portable (upstream draft)"
   distribution: "exact vendored std-only path dependency"
 DirectoryEnumeration:
@@ -172,7 +172,7 @@ MetadataSizing:
 HunterWork:
   source: "vendor/hunter-fs-core/src/work.rs"
   upstream_repository: "SoundBlaster/Hunter"
-  upstream_revision: "041d81a4c1607624ba55bed4499f454532f12b1e"
+  upstream_revision: "ff3c5918adf66747ba510934900389d209e25112"
   boundary_spec: "hunter.fs.work (upstream draft)"
 TaskScheduling:
   implementation: "WorkQueue<ListTask>, host injects depth-first or hybrid schedule with git_lane classifier"
@@ -183,7 +183,7 @@ WorkerLifecycle:
 HunterDirectoryTasks:
   source: "vendor/hunter-fs-core/src/task.rs"
   upstream_repository: "SoundBlaster/Hunter"
-  upstream_revision: "041d81a4c1607624ba55bed4499f454532f12b1e"
+  upstream_revision: "ff3c5918adf66747ba510934900389d209e25112"
   boundary_spec: "hunter.fs.directory_tasks (upstream draft)"
 TaskContext:
   implementation: "DirectoryTask/ListTask + DirectoryListing; opaque host u32 contexts"
@@ -197,7 +197,7 @@ ResultEnvelope:
 HunterChildTraversal:
   source: "vendor/hunter-fs-core/src/children.rs"
   upstream_repository: "SoundBlaster/Hunter"
-  upstream_revision: "041d81a4c1607624ba55bed4499f454532f12b1e"
+  upstream_revision: "ff3c5918adf66747ba510934900389d209e25112"
   boundary_spec: "hunter.fs.child_traversal (upstream draft)"
 ChildAdmission:
   implementation: "ChildTraversal::next_child; host checkpoint/stop/cloud decisions"
@@ -208,7 +208,7 @@ RecursiveRequests:
 HunterTaskLedger:
   source: "vendor/hunter-fs-core/src/ledger.rs"
   upstream_repository: "SoundBlaster/Hunter"
-  upstream_revision: "041d81a4c1607624ba55bed4499f454532f12b1e"
+  upstream_revision: "ff3c5918adf66747ba510934900389d209e25112"
   boundary_spec: "hunter.fs.task_ledger (upstream draft)"
 TaskIdentity:
   implementation: "DirectoryTaskLedger::register + take_listing"
@@ -222,7 +222,7 @@ DeferredState:
 HunterSubtreeProgress:
   source: "vendor/hunter-fs-core/src/subtree.rs"
   upstream_repository: "SoundBlaster/Hunter"
-  upstream_revision: "041d81a4c1607624ba55bed4499f454532f12b1e"
+  upstream_revision: "ff3c5918adf66747ba510934900389d209e25112"
   boundary_spec: "hunter.fs.subtree_progress (upstream draft)"
 ByteAggregation:
   implementation: "SubtreeProgress::add_bytes/set_bytes/bytes; host ancestor routing, live snapshots and size units"
@@ -236,7 +236,7 @@ PartialCompletion:
 HunterScanExecution:
   source: "vendor/hunter-fs-core/src/execution.rs"
   upstream_repository: "SoundBlaster/Hunter"
-  upstream_revision: "041d81a4c1607624ba55bed4499f454532f12b1e"
+  upstream_revision: "ff3c5918adf66747ba510934900389d209e25112"
   boundary_spec: "hunter.fs.scan_execution (upstream draft)"
 ResultPump:
   implementation: "drive_scan + Hunter coordinator/engine Adapter; host-decoded WorkerMessage"
@@ -250,7 +250,7 @@ StopBoundary:
 HunterFilesystemBackend:
   source: "vendor/hunter-fs-core/src/backend.rs"
   upstream_repository: "SoundBlaster/Hunter"
-  upstream_revision: "041d81a4c1607624ba55bed4499f454532f12b1e"
+  upstream_revision: "ff3c5918adf66747ba510934900389d209e25112"
   boundary_spec: "hunter.fs.backend (upstream draft)"
 NativePathAccess:
   implementation: "StdFilesystem + guarded local Probes trait implementation; marker/bulk exceptions stay local"
@@ -261,7 +261,7 @@ RootInitialization:
 HunterDirectoryWorker:
   source: "vendor/hunter-fs-core/src/worker.rs"
   upstream_repository: "SoundBlaster/Hunter"
-  upstream_revision: "041d81a4c1607624ba55bed4499f454532f12b1e"
+  upstream_revision: "ff3c5918adf66747ba510934900389d209e25112"
   boundary_spec: "hunter.fs.directory_worker (upstream draft)"
 TaskExecution:
   implementation: "run_directory_worker + local WorkerAdapter; guard retained outside loop"
@@ -275,10 +275,11 @@ PublicationBoundary:
 HunterDirectoryListing:
   source: "vendor/hunter-fs-core/src/listing.rs"
   upstream_repository: "SoundBlaster/Hunter"
-  upstream_revision: "041d81a4c1607624ba55bed4499f454532f12b1e"
+  upstream_revision: "ff3c5918adf66747ba510934900389d209e25112"
   boundary_spec: "hunter.fs.directory_listing (upstream draft)"
 OrderedCollection:
-  implementation: "collect_directory over host-opened entries; ordered owned children/errors"
+  source: "src/directory_pages.rs"
+  implementation: "collect_directory_event_pages with bounded children and retained errors. Classify once and replay oversized directories through ScanHandler::route_pages"
   folded_into: "buildhunter.current.scan"
 ContextObservation:
   implementation: "observe_legacy_marker updates local context per entry; observer failure retains child"
@@ -289,7 +290,7 @@ AcquisitionOutcome:
 HunterMeasurementBackend:
   source: "vendor/hunter-fs-core/src/measurement.rs"
   upstream_repository: "SoundBlaster/Hunter"
-  upstream_revision: "041d81a4c1607624ba55bed4499f454532f12b1e"
+  upstream_revision: "ff3c5918adf66747ba510934900389d209e25112"
   boundary_spec: "hunter.fs.measurement_backend (upstream draft)"
 DirectoryPreparation:
   implementation: "measure_with: directory_metadata then prepare_files, including error/pre-cancel"
@@ -303,7 +304,7 @@ SharedSlotExecution:
 HunterScopedSession:
   source: "vendor/hunter-fs-core/src/session.rs"
   upstream_repository: "SoundBlaster/Hunter"
-  upstream_revision: "041d81a4c1607624ba55bed4499f454532f12b1e"
+  upstream_revision: "ff3c5918adf66747ba510934900389d209e25112"
   boundary_spec: "hunter.fs.scoped_session (upstream draft)"
 HelperStartup:
   implementation: "start host helpers before workers and caller-thread coordinator"
@@ -317,7 +318,7 @@ JoinBoundary:
 HunterMetadata:
   source: "specs/evidence/hunter-scoped-access-20261023/upstream.md"
   upstream_repository: "SoundBlaster/Hunter"
-  upstream_revision: "041d81a4c1607624ba55bed4499f454532f12b1e"
+  upstream_revision: "ff3c5918adf66747ba510934900389d209e25112"
   boundary_spec: "hunter.fs.scoped_metadata (upstream draft)"
   implemented_scope: "Unix scoped markers plus unselected macOS/Linux acquisition API at aligned facade pin"
   dependency_assembly: "scanner workspace patches Hunter Git core to the verified application vendor source; downstream roots own their patches"
@@ -351,7 +352,7 @@ TargetRouting:
 HunterRootAdmission:
   source: "vendor/hunter-fs-core/src/admission.rs"
   upstream_repository: "SoundBlaster/Hunter"
-  upstream_revision: "041d81a4c1607624ba55bed4499f454532f12b1e"
+  upstream_revision: "ff3c5918adf66747ba510934900389d209e25112"
   boundary_spec: "hunter.fs.root_admission (upstream draft)"
 HostRootPreflight:
   implementation: "host cloud_skip_reason before backend metadata; guards stay local"
@@ -362,7 +363,7 @@ RootAdmissionOutcome:
 HunterBackendLifetime:
   source: "vendor/hunter-fs-core/src/lifetime.rs"
   upstream_repository: "SoundBlaster/Hunter"
-  upstream_revision: "041d81a4c1607624ba55bed4499f454532f12b1e"
+  upstream_revision: "ff3c5918adf66747ba510934900389d209e25112"
   boundary_spec: "hunter.fs.backend_lifetime (upstream draft)"
 GuardedPreparation:
   implementation: "enter guard then prepare borrowed Probes or owned WorkerAdapter"
@@ -377,7 +378,7 @@ ThreadMaterializationPolicy:
 HunterScanAssembly:
   source: "vendor/hunter-fs-core/src/assembly.rs"
   launch_source: "vendor/hunter-fs-core/src/launch.rs"
-  upstream_revision: "041d81a4c1607624ba55bed4499f454532f12b1e"
+  upstream_revision: "ff3c5918adf66747ba510934900389d209e25112"
   boundary_spec: "hunter.fs.scan_assembly (upstream draft)"
 GuardedQueue:
   implementation: "with_scan_session_schedule; owned queue and capped parallelism inside backend scope"
@@ -392,7 +393,7 @@ ArtifactInterpretation:
   folded_into: "buildhunter.current.scan"
 HunterTraversalCoordinator:
   source: "vendor/hunter-fs-core/src/coordinator.rs"
-  upstream_revision: "041d81a4c1607624ba55bed4499f454532f12b1e"
+  upstream_revision: "ff3c5918adf66747ba510934900389d209e25112"
   boundary_spec: "hunter.fs.traversal_coordinator (upstream draft)"
 CoordinatorRootAdmission:
   implementation: "original preflight/observation then ArtifactHandler initialize"
@@ -402,7 +403,7 @@ HostInterpretation:
   implementation: "caller-thread opaque host callbacks and partial finalization; not product status or join"
 HunterEntryProcessing:
   source: "vendor/hunter-fs-core/src/processing.rs"
-  upstream_revision: "041d81a4c1607624ba55bed4499f454532f12b1e"
+  upstream_revision: "ff3c5918adf66747ba510934900389d209e25112"
   boundary_spec: "hunter.fs.entry_processing (upstream draft)"
 ChildRouting:
   implementation: "ChildTraversal::route + ChildHandler; original indices and selected prefix"
@@ -412,7 +413,7 @@ CompletionCallbacks:
   implementation: "MeasurementHandler finish before selected/cached buffers drop"
 HunterScanEngine:
   source: "vendor/hunter-fs-core/src/engine.rs"
-  upstream_revision: "041d81a4c1607624ba55bed4499f454532f12b1e"
+  upstream_revision: "ff3c5918adf66747ba510934900389d209e25112"
   boundary_spec: "hunter.fs.scan_engine (upstream draft)"
 ResponseInterpretation:
   implementation: "ArtifactHandler response decodes SetupFailed or DirectoryResult after receipt/stop handling"
@@ -470,7 +471,7 @@ ScanScopedAccess:
 HunterScopedFilesystem:
   source: "specs/evidence/hunter-scoped-access-20261023/upstream.md"
   upstream_repository: "SoundBlaster/Hunter"
-  upstream_revision: "041d81a4c1607624ba55bed4499f454532f12b1e"
+  upstream_revision: "ff3c5918adf66747ba510934900389d209e25112"
   boundary_spec: "hunter.fs.scoped_filesystem (upstream draft)"
   availability: "selected by the plugin pilot on macOS/Linux only"
 SelectedRootAnchor:
@@ -511,7 +512,7 @@ ClientMarkerAcquisition:
   folded_into: "buildhunter.catalog.scan"
 CatalogEventTransport:
   source: "src/catalog_bridge.rs"
-  implementation: "version 1 events: immutable metadata, target ID discoveries, terminal unmeasured symlink candidates and typed diagnostics"
+  implementation: "v1 catalog events with immutable metadata, target IDs, symlink candidates and diagnostics. bh_scan_catalog_v2 adds optional size batches via src/size_updates.rs"
   folded_into: "buildhunter.catalog.scan"
 
 LegacyPolicyCompatibility:
@@ -525,7 +526,7 @@ WorkAdmission:
   implementation: "weighted nonblocking enqueue; first typed quota stops scan, sparse live ledger"
   folded_into: "buildhunter.scan.resources"
 ResponseRetention:
-  implementation: "bounded SyncSender responses plus portable/scoped listing and optional native batch caps"
+  implementation: "bounded SyncSender responses plus portable/scoped page caps, per-visit error quotas and optional native batch caps"
   folded_into: "buildhunter.scan.resources"
 ReportRetention:
   implementation: "findings/progress/warnings/diagnostics gated before retained clones; reserved final limit warning"

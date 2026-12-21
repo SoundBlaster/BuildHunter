@@ -70,7 +70,9 @@ Default CLI/GUI entrypoints are still switched only in the final client layer.
 ## Layer 3: default CLI, GUI and Settings
 
 Default CLI calls `scan_client` with the CLI catalog; GUI owns a GUI catalog handle
-through `bh_scan_catalog_v1` return. Swift no longer classifies every candidate or
+through `bh_scan_catalog_v2` return. This entrypoint preserves version 1
+events and adds a separate observer for provisional absolute sizes. The original
+v1 function remains available for final sizes only. Swift no longer classifies every candidate or
 builds a finite decision table for production scans. The numeric APIs and legacy
 classification tests remain available; the old descriptor JSON supplies ordering
 and compatibility hints only. Settings and `--list-filters` enumerate validated
