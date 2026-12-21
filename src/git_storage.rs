@@ -4,6 +4,11 @@ use crate::{
     ArtifactClassificationCode, BHScanEvent, CandidateAction, CandidateContext, CandidateNodeKind,
     Listing, Probes, ScanControl, ScanEvent, ScanOptions, ScanReport, ScanStatus,
 };
+use crate::{
+    scan_session::Strategies,
+    size_updates::{BHSizeUpdate, ProgressiveSizes},
+};
+use hunter_fs_core::{WorkLane, WorkSchedule};
 use std::{
     cell::Cell,
     ffi::c_void,
@@ -198,11 +203,46 @@ fn classify(
     Some(category)
 }
 
+// Tasks outside a selected subtree still need discovery. Within one, give
+// metadata and packed history early turns without skipping working files.
+fn git_lane(task: &crate::ListTask) -> WorkLane {
+    if !task.measure {
+        WorkLane::Discovery
+    } else if task.path.ends_with(".git")
+        || task.path.ends_with("objects")
+        || task.path.ends_with("objects/pack")
+    {
+        WorkLane::Priority
+    } else {
+        WorkLane::Detail
+    }
+}
+
 pub(super) fn scan(
     root: &Path,
     options: ScanOptions,
     control: &ScanControl,
+    emit: impl FnMut(&ScanEvent, u64),
+) -> ScanReport {
+    scan_with(
+        root,
+        options,
+        control,
+        emit,
+        Strategies {
+            schedule: WorkSchedule::Hybrid(git_lane),
+            sizes: None,
+            legacy_policy: false,
+        },
+    )
+}
+
+fn scan_with(
+    root: &Path,
+    options: ScanOptions,
+    control: &ScanControl,
     mut emit: impl FnMut(&ScanEvent, u64),
+    strategies: Strategies<'_>,
 ) -> ScanReport {
     let parent = Cell::new(0);
     crate::scan_session::run_detailed(
@@ -234,7 +274,7 @@ pub(super) fn scan(
             )
         },
         &Probes::default(),
-        false,
+        strategies,
     )
 }
 
@@ -251,6 +291,29 @@ pub unsafe extern "C" fn bh_scan_git_v1(
     callback: Option<GitCallback>,
     context: *mut c_void,
 ) -> i32 {
+    unsafe { bh_scan_git_v2(control, root, len, 0, callback, None, context) }
+}
+
+type SizeCallback = unsafe extern "C" fn(*mut c_void, *const BHSizeUpdate, usize);
+
+/// # Safety
+/// Same lifetime as v1. Copy size batches synchronously before returning.
+/// A null size observer requests final values only.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bh_scan_git_v2(
+    control: *mut ScanControl,
+    root: *const u8,
+    len: usize,
+    traversal: u32,
+    callback: Option<GitCallback>,
+    size_callback: Option<SizeCallback>,
+    context: *mut c_void,
+) -> i32 {
+    let schedule = match traversal {
+        0 => WorkSchedule::DepthFirst,
+        1 => WorkSchedule::Hybrid(git_lane),
+        _ => return 3,
+    };
     let (Some(control), Some(callback)) = (unsafe { control.as_ref() }, callback) else {
         return 3;
     };
@@ -273,10 +336,124 @@ pub unsafe extern "C" fn bh_scan_git_v1(
         })
     };
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        crate::status_code(scan(&root, ScanOptions::default(), control, send).status)
+        let sizes = size_callback.map(|observer| {
+            ProgressiveSizes::new(crate::profile::PROFILE_INTERVAL, move |updates| unsafe {
+                observer(context, updates.as_ptr(), updates.len());
+            })
+        });
+        crate::status_code(
+            scan_with(
+                &root,
+                ScanOptions::default(),
+                control,
+                send,
+                Strategies {
+                    schedule,
+                    sizes,
+                    legacy_policy: false,
+                },
+            )
+            .status,
+        )
     }))
     .unwrap_or_else(|_| {
         send(&ScanEvent::Finished(ScanStatus::Failed), 0);
         3
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::{collections::BTreeMap, time::Duration};
+
+    fn repository() -> crate::tests::TempTree {
+        let tree = crate::tests::TempTree::new();
+        let git = tree.0.join("Repo/.git");
+        fs::create_dir_all(git.join("objects/pack")).unwrap();
+        fs::create_dir_all(git.join("refs")).unwrap();
+        fs::write(git.join("HEAD"), b"ref: refs/heads/main\n").unwrap();
+        fs::write(git.join("objects/pack/test.pack"), [1; 8192]).unwrap();
+        tree
+    }
+
+    #[test]
+    fn strategies_preserve_final_inventory_and_work_without_profiling() {
+        let tree = repository();
+        let mut baseline = None;
+        for hybrid in [false, true] {
+            for progressive in [false, true] {
+                let mut snapshots = Vec::new();
+                let sizes = progressive.then(|| {
+                    ProgressiveSizes::new(Duration::ZERO, |rows| {
+                        snapshots.extend_from_slice(rows);
+                    })
+                });
+                let schedule = if hybrid {
+                    WorkSchedule::Hybrid(git_lane)
+                } else {
+                    WorkSchedule::DepthFirst
+                };
+                let report = scan_with(
+                    &tree.0,
+                    ScanOptions::default(),
+                    &ScanControl::new(),
+                    |_, _| {},
+                    Strategies {
+                        schedule,
+                        sizes,
+                        legacy_policy: false,
+                    },
+                );
+                assert_eq!(report.status, ScanStatus::Completed);
+                let root = report
+                    .artifacts
+                    .iter()
+                    .find(|a| a.kind == "repository")
+                    .unwrap();
+                let values: Vec<_> = snapshots
+                    .iter()
+                    .filter(|s| s.artifact_id == root.id)
+                    .map(|s| s.bytes)
+                    .collect();
+                assert_eq!(!values.is_empty(), progressive);
+                assert!(values.windows(2).all(|w| w[0] < w[1]));
+                assert!(values.iter().all(|&v| v > 0 && v <= root.bytes));
+                let inventory: BTreeMap<_, _> = report
+                    .artifacts
+                    .into_iter()
+                    .map(|a| (a.relative_path, (a.kind, a.nested, a.bytes, a.partial)))
+                    .collect();
+                assert_eq!(
+                    baseline.get_or_insert_with(|| inventory.clone()),
+                    &inventory
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn cancelling_from_progress_keeps_a_partial_prefix() {
+        let tree = repository();
+        let control = ScanControl::new();
+        let sizes = Some(ProgressiveSizes::new(Duration::ZERO, |_| control.cancel()));
+        let report = scan_with(
+            &tree.0,
+            ScanOptions::default(),
+            &control,
+            |_, _| {},
+            Strategies {
+                schedule: WorkSchedule::Hybrid(git_lane),
+                sizes,
+                legacy_policy: false,
+            },
+        );
+        assert_eq!(report.status, ScanStatus::Cancelled);
+        assert!(
+            report
+                .artifacts
+                .iter()
+                .any(|a| a.kind == "repository" && a.partial && a.bytes > 0)
+        );
+    }
 }

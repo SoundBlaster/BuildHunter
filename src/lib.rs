@@ -52,6 +52,7 @@ mod materialization;
 mod measurement;
 mod scan_budget;
 mod scan_session;
+mod size_updates;
 /// Thread-scoped protection for filesystem preflight before starting a scan.
 /// On macOS this refuses materialization; other platforms use a no-op guard.
 pub use materialization::Guard as NonMaterializingIoGuard;
@@ -1082,6 +1083,7 @@ struct ArtifactHandler<'a, P, E> {
     probes: &'a Probes<'a>,
     artifacts: Vec<Artifact>,
     progress: Vec<SubtreeProgress>,
+    sizes: Option<size_updates::ProgressiveSizes<'a>>,
     warnings: Vec<ScanWarning>,
     finding_budget: scan_budget::Retention,
     warning_budget: scan_budget::Retention,
@@ -1142,7 +1144,7 @@ where
         self.control.should_stop()
     }
     fn checkpoint(&mut self) {
-        self.emit_profile();
+        self.emit_updates();
     }
     fn response_received(&mut self, outstanding: usize) {
         self.sync_outstanding(outstanding);
@@ -1185,7 +1187,7 @@ where
         _: hunter_fs_core::EntryType,
     ) -> ChildDecision {
         if index.is_multiple_of(32) {
-            self.emit_profile();
+            self.emit_updates();
         }
         if self.control.should_stop() {
             return ChildDecision::Stop;
@@ -1235,16 +1237,14 @@ where
                 if let Some(profile) = self.profile {
                     profile::bump(&profile.counters.measured_bytes, bytes);
                 }
-                for id in &branch.chain {
-                    self.progress[Self::index(*id)].add_bytes(bytes);
-                }
+                self.add_subtree_bytes(&branch.chain, bytes);
             }
             Err(error) => self.io_error(path, error, &branch.chain),
         }
     }
     fn measurement_checkpoint(&mut self, index: usize) {
         if index.is_multiple_of(32) {
-            self.emit_profile();
+            self.emit_updates();
         }
     }
     fn entry_measured(
@@ -1276,8 +1276,24 @@ where
     P: FnMut(&Path, &CandidateFacts, CandidateNodeKind, CandidateContext<'_>) -> CandidateAction,
     E: FnMut(&ScanEvent),
 {
+    fn add_subtree_bytes(&mut self, chain: &[u64], bytes: u64) {
+        if bytes == 0 {
+            return;
+        }
+        for id in chain {
+            let index = Self::index(*id);
+            self.progress[index].add_bytes(bytes);
+            if let Some(sizes) = &mut self.sizes {
+                sizes.changed(index);
+            }
+        }
+    }
+
     /// Delivers samples the sampler thread queued; their timestamps are when they were taken.
-    fn emit_profile(&mut self) {
+    fn emit_updates(&mut self) {
+        if let Some(sizes) = &mut self.sizes {
+            sizes.checkpoint(&self.progress);
+        }
         let Some(profile) = self.profile else { return };
         let samples = profile.drain();
         self.control
@@ -1379,7 +1395,7 @@ where
         if let Some(profile) = self.profile {
             profile.record();
         }
-        self.emit_profile();
+        self.emit_updates();
     }
 
     #[cfg(test)]
@@ -1444,7 +1460,12 @@ where
     ) -> Option<u64> {
         let relative_path = relative_path(self.root, path);
         let weight = relative_path.capacity().saturating_add(
-            std::mem::size_of::<Artifact>() + std::mem::size_of::<SubtreeProgress>(),
+            std::mem::size_of::<Artifact>()
+                + std::mem::size_of::<SubtreeProgress>()
+                + self
+                    .sizes
+                    .as_ref()
+                    .map_or(0, |_| size_updates::ProgressiveSizes::ROW_WEIGHT),
         );
         let limits = self.control.limits;
         if let Err(reason) = self.finding_budget.admit(
@@ -1579,10 +1600,7 @@ where
         if let Some(profile) = self.profile {
             profile::bump(&profile.counters.measured_bytes, bytes);
         }
-        for id in chain {
-            let progress = &mut self.progress[Self::index(*id)];
-            progress.add_bytes(bytes);
-        }
+        self.add_subtree_bytes(chain, bytes);
         if let Some(id) = slot.context {
             self.progress[Self::index(id)].set_bytes(bytes);
             self.complete(id);
@@ -1652,7 +1670,7 @@ where
             std::mem::take(&mut listing.errors).into_iter().enumerate()
         {
             if index % 32 == 0 {
-                self.emit_profile();
+                self.emit_updates();
             }
             self.io_error(&error_path, error, &chain);
         }
@@ -2676,6 +2694,7 @@ mod tests {
             probes: &probes,
             artifacts: Vec::new(),
             progress: Vec::new(),
+            sizes: None,
             warnings: Vec::new(),
             finding_budget: scan_budget::Retention::default(),
             warning_budget: scan_budget::Retention::default(),
@@ -2739,6 +2758,7 @@ mod tests {
                 probes: &probes,
                 artifacts: Vec::new(),
                 progress: Vec::new(),
+                sizes: None,
                 warnings: Vec::new(),
                 finding_budget: scan_budget::Retention::default(),
                 warning_budget: scan_budget::Retention::default(),
@@ -2777,6 +2797,7 @@ mod tests {
             assert!(scanner.warnings.is_empty());
             assert!(!scanner.had_errors && !control.is_failed());
             assert!(control.is_cancelled());
+            drop(scanner);
             assert_eq!(samples, 1);
             drop(sender);
             queue.close();
@@ -3470,6 +3491,7 @@ mod tests {
             probes: &probes,
             artifacts: Vec::new(),
             progress: Vec::new(),
+            sizes: None,
             warnings: Vec::new(),
             finding_budget: scan_budget::Retention::default(),
             warning_budget: scan_budget::Retention::default(),

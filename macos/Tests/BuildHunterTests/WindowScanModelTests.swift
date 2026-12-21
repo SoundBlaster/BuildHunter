@@ -7,6 +7,88 @@ import Testing
 @Suite("Window scan lifecycle")
 @MainActor
 struct WindowScanModelTests {
+    @Test("The Git bridge copies live batches before final sizes even under backpressure")
+    func gitBridgeProgress() async throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: "GitProgress-\(UUID().uuidString)")
+        let repo = root.appending(path: "App")
+        let git = repo.appending(path: ".git")
+        try FileManager.default.createDirectory(at: git.appending(path: "objects/pack"), withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: git.appending(path: "refs"), withIntermediateDirectories: true)
+        try Data("ref: refs/heads/main\n".utf8).write(to: git.appending(path: "HEAD"))
+        for i in 0..<8 {
+            try Data(repeating: 1, count: 8192).write(to: repo.appending(path: "part-\(i)"))
+        }
+        let source = RustScanEventSource(eventCapacity: 1, gitStorage: true)
+        var repoID: UUID?
+        var progress: Int64?
+        var final: Int64?
+        for await event in source.events(for: 42, target: root) {
+            #expect(event.generation == 42)
+            switch event {
+            case .discovered(_, let artifact) where artifact.relativePath == "App":
+                repoID = artifact.id
+                // Pause this consumer for one publication interval. No upper
+                // bound on scan speed, no timing assertion about the host.
+                try await Task.sleep(for: .milliseconds(130))
+            case .sizes(_, let batch):
+                if let update = batch.first(where: { $0.artifactID == repoID }) {
+                    #expect(final == nil)
+                    #expect(update.bytes > (progress ?? 0))
+                    progress = update.bytes
+                }
+            case .completed(_, let id, let bytes, let partial) where id == repoID:
+                #expect(!partial)
+                final = bytes
+            default: break
+            }
+        }
+        let observed = try #require(progress)
+        let completed = try #require(final)
+        #expect(completed >= observed)
+    }
+
+    @Test("Growing Git totals reorder rows, count ancestors once and survive Stop")
+    func gitProgress() {
+        let model = WindowScanModel(source: ControlledScanSource())
+        model.acceptDemoTarget(named: "Progress")
+        let generation = model.generation
+        let repo = UUID(), child = UUID(), peer = UUID()
+        for (id, path) in [(repo, "A"), (child, "A/.git"), (peer, "B")] {
+            model.apply(.discovered(generation: generation, artifact: .init(
+                id: id, relativePath: path, language: "Git", kind: .gitStorage,
+                scannerKind: id == child ? "git-directory" : "repository",
+                gitParentID: id == child ? repo : nil)))
+        }
+        let revision = model.reportRevision
+        let updates = [SizeUpdate(artifactID: repo, bytes: 100), SizeUpdate(artifactID: child, bytes: 95),
+                       SizeUpdate(artifactID: peer, bytes: 105)]
+        model.apply(.sizes(generation: generation, updates: updates))
+        #expect(model.reportRevision == revision + 1)
+        #expect(model.rows[0].size == .growing(100))
+        let order = [ScanRowComparator(column: .size, order: .reverse)]
+        #expect(ScanRowComparator.sorted(model.rows, by: order).first?.id == peer)
+        let first = model.rows
+        let snapshot = ArtifactSunburstSnapshot(rows: first)
+        #expect(snapshot.root.bytes == 205)
+        model.apply(.completed(generation: generation, artifactID: child, bytes: 98))
+        model.apply(.sizes(generation: generation, updates: [.init(artifactID: repo, bytes: 110)]))
+        model.apply(.sizes(generation: generation, updates: updates))
+        model.apply(.sizes(generation: generation + 1, updates: [.init(artifactID: repo, bytes: 800)]))
+        #expect(model.rows[0].size == .growing(110))
+        #expect(model.rows[1].size == .measured(98))
+        #expect(ScanRowComparator.sorted(model.rows, by: order).first?.id == repo)
+        let updated = ArtifactSunburstSnapshot(rows: model.rows, updating: snapshot, previousSizes: first.map(\.size))
+        #expect(updated == ArtifactSunburstSnapshot(rows: model.rows))
+        #expect(updated.root.bytes == 215)
+        model.stop()
+        model.apply(.sizes(generation: generation, updates: [.init(artifactID: repo, bytes: 900)]))
+        #expect(model.rows.map(\.size) == [.partial(110), .measured(98), .partial(105)])
+        let report = ScanReportExport(rootName: "Progress", rootURL: nil, status: .stopped, rows: model.rows,
+            order: .largestFirst, tableOrder: [], warnings: [], excludedFilterIDs: [], elapsedSeconds: nil, appVersion: "test")
+        #expect(report.totalBytes == 215)
+    }
+
     @Test("Git scans keep real parent IDs through the bridge, diagram and report export")
     func gitInventory() async throws {
         let root = FileManager.default.temporaryDirectory.appending(path: "Git-\(UUID().uuidString)")

@@ -16,7 +16,7 @@ serde_json = "1"
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
-hunter-fs = { git = "https://github.com/SoundBlaster/Hunter.git", rev = "286cebffdac7f1396a8d3dffed8a7d54b2ea34eb" }
+hunter-fs = { git = "https://github.com/SoundBlaster/Hunter.git", rev = "041d81a4c1607624ba55bed4499f454532f12b1e" }
 
 [patch."https://github.com/SoundBlaster/Hunter.git"]
 hunter-fs-core = { path = "vendor/hunter-fs-core" }

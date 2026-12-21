@@ -23,7 +23,7 @@ final class WindowScanModel {
     @ObservationIgnored private(set) var reportID = UUID()
 
     private let artifactSource: any ScanEventSource
-    private let gitSource = RustScanEventSource(gitStorage: true)
+    private let gitSource: RustScanEventSource
     private(set) var gitStorage = false
     private var source: any ScanEventSource { gitStorage ? gitSource : artifactSource }
     private let filterSettings: SearchFilterSettings
@@ -34,7 +34,9 @@ final class WindowScanModel {
     /// Exact paths travel separately from display text. Ambiguous duplicate messages lose their action.
     private var warningPaths: [String: String] = [:]
 
-    init(source: any ScanEventSource = RustScanEventSource(), filterSettings: SearchFilterSettings = .shared) {
+    init(source: any ScanEventSource = RustScanEventSource(), filterSettings: SearchFilterSettings = .shared,
+         gitStrategies: GitScanStrategies = .init()) {
+        self.gitSource = RustScanEventSource(gitStorage: true, gitStrategies: gitStrategies)
         self.artifactSource = source
         self.filterSettings = filterSettings
     }
@@ -156,9 +158,18 @@ final class WindowScanModel {
                                 catalogDigest: artifact.catalogDigest, unsafePathPrefix: artifact.unsafePathPrefix,
                                 isSymlink: artifact.isSymlink, gitParentID: artifact.gitParentID))
             reportRevision &+= 1
+        case .sizes(_, let updates):
+            var changed = false
+            for update in updates {
+                guard let index = rowIndices[update.artifactID], rows[index].kind == .gitStorage,
+                      rows[index].size.isMeasuring, update.bytes > (rows[index].size.bytes ?? 0) else { continue }
+                rows[index].size = .growing(update.bytes)
+                changed = true
+            }
+            if changed { reportRevision &+= 1 }
         case .completed(_, let artifactID, let bytes, let partial):
             guard let index = rowIndices[artifactID] else { return }
-            guard rows[index].size == .measuring else { return }
+            guard rows[index].size.isMeasuring else { return }
             rows[index].size = partial ? .partial(bytes) : .measured(bytes)
             reportRevision &+= 1
         case .profile(_, let sample):
@@ -279,8 +290,8 @@ final class WindowScanModel {
     private func markMeasuringRowsPartial() {
         rows = rows.map { row in
             var updated = row
-            if case .measuring = row.size {
-                updated.size = .partial(nil)
+            if row.size.isMeasuring {
+                updated.size = .partial(row.size.bytes)
             }
             return updated
         }

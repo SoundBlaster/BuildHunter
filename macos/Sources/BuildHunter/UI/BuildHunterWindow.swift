@@ -541,6 +541,7 @@ private struct ArtifactNativeTable: NSViewRepresentable {
         private static func sizeDescription(_ state: SizeState) -> String {
             switch state {
             case .measuring: "Measuring…"
+            case .growing(let bytes): "≥ \(ByteCountFormatter.string(fromByteCount: bytes, countStyle: .binary))"
             case .notMeasured: "—"
             case .measured(let bytes): ByteCountFormatter.string(fromByteCount: bytes, countStyle: .binary)
             case .partial(let bytes): bytes.map {

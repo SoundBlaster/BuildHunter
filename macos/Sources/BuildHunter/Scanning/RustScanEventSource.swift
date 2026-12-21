@@ -1,5 +1,13 @@
 import Foundation
 
+struct GitScanStrategies: Sendable {
+    enum Traversal: UInt32, Sendable { case depthFirst = 0, hybrid = 1 }
+    enum Sizes: Sendable { case finalOnly, progressive }
+
+    var traversal: Traversal = .hybrid
+    var sizes: Sizes = .progressive
+}
+
 @MainActor
 final class RustScanEventSource: ScanEventSource {
     private var jobs: [UInt64: RustScanJob] = [:]
@@ -7,9 +15,12 @@ final class RustScanEventSource: ScanEventSource {
     private let templates: TemplateLibrary
     private let capacity: Int
     private let gitStorage: Bool
+    private let gitStrategies: GitScanStrategies
 
     init(settings: SearchFilterSettings = .shared, templates: TemplateLibrary = .shared,
-         eventCapacity: Int = RustScanEventSource.eventCapacity, gitStorage: Bool = false) {
+         eventCapacity: Int = RustScanEventSource.eventCapacity, gitStorage: Bool = false,
+         gitStrategies: GitScanStrategies = .init()) {
+        self.gitStrategies = gitStrategies
         self.gitStorage = gitStorage
         self.settings = settings
         self.templates = templates
@@ -35,6 +46,7 @@ final class RustScanEventSource: ScanEventSource {
 
         bh_scan_control_set_profiling(control, 1)
         let gitStorage = self.gitStorage
+        let strategies = gitStrategies
         bh_scan_control_set_rule_profiling(control, !gitStorage && settings.ruleProfilingEnabled ? 1 : 0)
         let job = RustScanJob(control: control, channel: channel)
         jobs[generation] = job
@@ -65,9 +77,11 @@ final class RustScanEventSource: ScanEventSource {
         Task.detached(priority: .userInitiated) {
             let result: Int32 = {
                 if gitStorage {
+                    let sizes: BHSizeCallback? = strategies.sizes == .progressive ? buildHunterSizeCallback : nil
                     return rootBytes.withUnsafeBytes { root in
-                        bh_scan_git_v1(control, root.baseAddress?.assumingMemoryBound(to: UInt8.self),
-                                       root.count, buildHunterGitEventCallback, retainedContext)
+                        bh_scan_git_v2(control, root.baseAddress?.assumingMemoryBound(to: UInt8.self),
+                                       root.count, strategies.traversal.rawValue, buildHunterGitEventCallback,
+                                       sizes, retainedContext)
                     }
                 }
                 let catalog: UnsafeMutableRawPointer
@@ -611,6 +625,16 @@ private func buildHunterEventCallback(
 ) {
     guard let rawContext, let rawEvent else { return }
     Unmanaged<RustScanBridgeContext>.fromOpaque(rawContext).takeUnretainedValue().handle(rawEvent)
+}
+
+private func buildHunterSizeCallback(_ rawContext: UnsafeMutableRawPointer?,
+                                     _ updates: UnsafePointer<BHSizeUpdate>?, _ count: Int) {
+    guard let rawContext, let updates, count > 0 else { return }
+    let context = Unmanaged<RustScanBridgeContext>.fromOpaque(rawContext).takeUnretainedValue()
+    let batch = UnsafeBufferPointer(start: updates, count: count).map {
+        SizeUpdate(artifactID: stableID($0.artifact_id), bytes: Int64(clamping: $0.bytes))
+    }
+    context.yield(.sizes(generation: context.generation, updates: batch))
 }
 
 @_cdecl("build_hunter_catalog_event_callback")

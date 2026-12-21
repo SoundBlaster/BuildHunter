@@ -236,18 +236,14 @@ struct ScanReportExport: Sendable {
     }
 
     static func bytes(of size: SizeState) -> Int64? {
-        switch size {
-        case .measured(let bytes): bytes
-        case .partial(let bytes): bytes
-        case .measuring, .notMeasured: nil
-        }
+        size.bytes
     }
 
     static func sizeState(_ size: SizeState) -> String {
         switch size {
         case .measured: "measured"
         case .partial: "partial"
-        case .measuring: "measuring"
+        case .measuring, .growing: "measuring"
         case .notMeasured: "not_measured"
         }
     }

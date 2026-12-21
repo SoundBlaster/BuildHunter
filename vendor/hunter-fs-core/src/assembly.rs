@@ -70,8 +70,28 @@ pub fn with_scan_session_limits<T, G, B, GE, BE, R>(
     queue_limits: QueueLimits,
     run: impl FnOnce(&mut B, ScanSession<'_, T>) -> R,
 ) -> Result<R, GuardedSetupError<GE, BE>> {
+    with_scan_session_schedule(
+        enter,
+        prepare,
+        maximum_workers,
+        queue_limits,
+        crate::WorkSchedule::DepthFirst,
+        run,
+    )
+}
+
+/// Select a queue schedule without changing the lifetime or admission
+/// obligations of `with_scan_session_limits`.
+pub fn with_scan_session_schedule<T, G, B, GE, BE, R>(
+    enter: impl FnOnce() -> Result<G, GE>,
+    prepare: impl FnOnce() -> Result<B, BE>,
+    maximum_workers: usize,
+    queue_limits: QueueLimits,
+    schedule: crate::WorkSchedule<T>,
+    run: impl FnOnce(&mut B, ScanSession<'_, T>) -> R,
+) -> Result<R, GuardedSetupError<GE, BE>> {
     with_guarded_backend(enter, prepare, |backend| {
-        let queue = WorkQueue::with_limits(queue_limits);
+        let queue = WorkQueue::with_schedule(queue_limits, schedule);
         let workers = worker_count(maximum_workers);
         run(
             backend,

@@ -19,7 +19,7 @@ struct ArtifactSizeStatistics: Equatable, Sendable {
     private mutating func add(_ size: SizeState, count: Int) {
         artifactCount += count
         switch size {
-        case .measuring:
+        case .measuring, .growing:
             measuringCount += count
         case .measured(let bytes):
             if bytes < 0 { unavailableCount += count }
@@ -131,12 +131,7 @@ struct ArtifactSunburstSnapshot: Equatable, Sendable {
     }
 
     private static func bytes(_ size: SizeState) -> UInt64 {
-        switch size {
-        case .measured(let value), .partial(.some(let value)):
-            UInt64(max(0, value))
-        case .measuring, .partial(nil), .notMeasured:
-            0
-        }
+        UInt64(clamping: size.bytes ?? 0)
     }
 
     private static func insert(_ row: ScanRow, into nodes: inout [String: ArtifactSunburstNode],

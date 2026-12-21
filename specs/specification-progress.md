@@ -1,5 +1,41 @@
 # BuildHunter — architecture and specification progress
 
+## Hybrid Git inventory — 2026-12-21
+
+Source base `eb72cc9a5f3c664785309f9c31b1bce628524338`, implementation
+`b9cd0f5e3569aec813cc4758d44f0df58dd3c57d`, Hunter
+`041d81a4c1607624ba55bed4499f454532f12b1e` (merged via Hunter #31).
+The user asked for independently selectable traversal and progressive totals.
+Weighted dispatch, the 25 ms first tick, 100 ms cadence and 256-row batches are implementation
+choices. All changed contracts remain descriptive drafts.
+
+The existing GitStorage, ScanSession, GuardedQueue and ByteAggregation roles
+cover these strategies. The coordinator owns progress, so no independent
+event producer or additional session is introduced. Updated current HCS
+bindings, `git_inventory`, session assembly, `git_transport`, `git_storage_mode`
+and finding retention. Existing `generation`, `backpressure`, cancellation,
+single completion, physical scope, ordinary catalog policy and final accounting
+still apply. Earlier Git timing and v1-only source receipts describe the old
+path. See [the TB5 comparison](../docs/git-progress.md) for timing definitions
+and the limits of the new evidence.
+
+Local macOS arm64 verification on the implementation above excluded user edits
+to the Xcode scheme and strings from the commit. Rust 1.100.1 passed formatting,
+all-feature Clippy with warnings denied, and 270 tests in each of debug and
+release across the host and Hunter core with all features. The plugin scanner
+passed 22 integration tests. Both vendor checks and 18 release CLI tests passed.
+The Xcode Debug BuildHunterTests suite passed 190 tests including live Swift
+bridge delivery and Stop. This run used the local scheme and per-command
+macro validation bypass. No local UI runner evidence is claimed.
+
+Hypercode parse and validate with current HCS for client=cli and client=gui
+passed. SHA-256 of HC, HCS and the local Hypercode executable respectively
+`f4bf0580c5bd7c04acada5313084e87ded9fb5d443be77afff0174eedc06c59e`,
+`fb867b5ee09127538256cf8df5fc5e11a9143db7e05cac58910abce812f84035`,
+`f9631fa8c2dcfe6c1afd57c4919617e13e84838bfc289fb94440740231684e76`.
+SpecPM 0.2.0 `make specpm-validate` passed with zero errors and four existing
+platform warnings. Structural checks do not exercise the scheduling policy.
+
 ## Rolling profile panel — 2026-12-21
 
 The macOS report panel used a zero-based automatic axis after the first

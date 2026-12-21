@@ -127,6 +127,19 @@ typedef void (*BHGitEventCallback)(void *context, const BHScanEvent *event, uint
 int32_t bh_scan_git_v1(void *control, const uint8_t *root, size_t root_len,
                        BHGitEventCallback callback, void *context);
 
+/* v2 uses the same synchronous events as v1. Pass NULL for final sizes only.
+ * Each borrowed batch contains up to 256 absolute inclusive totals for rows
+ * still being measured. A completion supersedes all progress for that row. */
+enum { BH_GIT_DEPTH_FIRST = 0, BH_GIT_HYBRID = 1 };
+typedef struct BHSizeUpdate {
+    uint64_t artifact_id;
+    uint64_t bytes;
+} BHSizeUpdate;
+typedef void (*BHSizeCallback)(void *context, const BHSizeUpdate *updates, size_t count);
+int32_t bh_scan_git_v2(void *control, const uint8_t *root, size_t root_len,
+                       uint32_t traversal, BHGitEventCallback callback,
+                       BHSizeCallback sizes, void *context);
+
 void *bh_scan_control_create(void);
 /* Cancellation is thread-safe. Destroy the control only after bh_scan returns;
  * serialize destruction with cancellation so no caller uses a destroyed handle.
