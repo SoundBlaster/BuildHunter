@@ -1110,7 +1110,7 @@ struct ScanTableModelTests {
             await table.refresh(from: scan)
         }
 
-        #expect(table.rows == ScanRowComparator.sorted(scan.rows, by: table.sortOrder))
+        #expect(Array(table.rows) == ScanRowComparator.sorted(scan.rows, by: table.sortOrder))
     }
 
     @Test("Sorting during discovery does not break the scanner's row index or late measurements")

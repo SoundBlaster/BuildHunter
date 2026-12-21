@@ -331,7 +331,7 @@ struct ArtifactReportTable: View {
     @State private var finderNotice: String?
 
     var body: some View {
-        ArtifactNativeTable(rows: scan.gitStorage && repositoriesOnly ? model.rows.filter(\.isRepository) : model.rows,
+        ArtifactNativeTable(rows: scan.gitStorage && repositoriesOnly ? model.rows.repositoriesOnly() : model.rows,
                             grouped: scan.gitStorage && !repositoriesOnly, sortOrder: model.sortOrder, rootURL: scan.targetURL,
                             unsafePathPrefixes: scan.unsafePathPrefixes,
                             onSort: { model.sortOrder = $0 }, onReveal: reveal)
@@ -363,7 +363,7 @@ struct ArtifactReportTable: View {
 /// TableRowForEachState.ChildTraits, which can retain historical projections.
 private struct ArtifactNativeTable: NSViewRepresentable {
     @Environment(\.accessibilityPrefix) private var accessibilityPrefix
-    let rows: [ScanRow]
+    let rows: ScanTableProjection
     let grouped: Bool
     let sortOrder: [ScanRowComparator]
     let rootURL: URL?
@@ -413,9 +413,14 @@ private struct ArtifactNativeTable: NSViewRepresentable {
     @MainActor
     final class Coordinator: NSObject, NSOutlineViewDataSource, NSOutlineViewDelegate {
         final class Item: NSObject {
-            var row: ScanRow
-            init(_ row: ScanRow) { self.row = row }
+            let id: UUID
+            var index: Int
+            init(id: UUID, index: Int) {
+                self.id = id
+                self.index = index
+            }
         }
+        private var rows = ScanTableProjection([], by: [], extending: nil)
         private var items: [Item] = []
         private var branches: [UUID: [Item]] = [:]
         private var roots: [Item] = []
@@ -437,12 +442,13 @@ private struct ArtifactNativeTable: NSViewRepresentable {
                 NSSortDescriptor(key: Self.key(for: $0.column), ascending: $0.order == .forward)
             }
             if table.sortDescriptors != descriptors { table.sortDescriptors = descriptors }
-            // Reuse row objects by stable artifact ID. Only current rows and visible
-            // cell views own row values; no row owns the complete report snapshot.
-            let existing = Dictionary(uniqueKeysWithValues: items.map { ($0.row.id, $0) })
-            items = input.rows.map { row in
-                let item = existing[row.id] ?? Item(row)
-                item.row = row
+            // Index lightweight AppKit items into the shared report projection.
+            // Reusing items by ID preserves outline expansion identity.
+            let existing = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
+            rows = input.rows
+            items = rows.enumerated().map { index, row in
+                let item = existing[row.id] ?? Item(id: row.id, index: index)
+                item.index = index
                 return item
             }
             grouped = input.grouped
@@ -451,7 +457,7 @@ private struct ArtifactNativeTable: NSViewRepresentable {
             roots = []
             if grouped {
                 for item in items {
-                    if let parent = item.row.gitParentID {
+                    if let parent = rows[item.index].gitParentID {
                         branches[parent, default: []].append(item)
                     } else {
                         roots.append(item)
@@ -463,9 +469,14 @@ private struct ArtifactNativeTable: NSViewRepresentable {
             table.reloadData()
         }
 
+        private func row(for item: Item) -> ScanRow? {
+            guard rows.indices.contains(item.index), rows[item.index].id == item.id else { return nil }
+            return rows[item.index]
+        }
+
         private func children(of item: Any?) -> [Item] {
             guard let parent = item as? Item else { return roots }
-            return branches[parent.row.id] ?? []
+            return branches[parent.id] ?? []
         }
 
         func outlineView(_ outlineView: NSOutlineView, numberOfChildrenOfItem item: Any?) -> Int {
@@ -480,7 +491,7 @@ private struct ArtifactNativeTable: NSViewRepresentable {
 
         func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any) -> NSView? {
             guard let item = item as? Item, let key = tableColumn?.identifier.rawValue else { return nil }
-            let row = item.row
+            guard let row = row(for: item) else { return nil }
             let text: String
             switch key {
             case "size": text = Self.sizeDescription(row.size)
@@ -489,8 +500,9 @@ private struct ArtifactNativeTable: NSViewRepresentable {
                 ? "\(row.displayKind) · \(String(localized: "Symlink · potential match"))" : row.displayKind
             default:
                 if grouped, row.gitParentID != nil, let parent = outlineView.parent(forItem: item) as? Item,
-                   parent.row.relativePath != ".", row.relativePath.hasPrefix(parent.row.relativePath + "/") {
-                    text = String(row.relativePath.dropFirst(parent.row.relativePath.count + 1))
+                   let parentRow = self.row(for: parent),
+                   parentRow.relativePath != ".", row.relativePath.hasPrefix(parentRow.relativePath + "/") {
+                    text = String(row.relativePath.dropFirst(parentRow.relativePath.count + 1))
                 } else {
                     text = row.relativePath
                 }

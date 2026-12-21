@@ -70,15 +70,62 @@ enum ArtifactLanguage: String, CaseIterable, Hashable, Sendable {
     var assetName: String { "Language" + rawValue }
 }
 
+/// Only the fields used by the diagram. Store the immutable value behind a
+/// reference so directory nodes without an artifact do not reserve a ScanRow.
+final class ArtifactSunburstArtifact: Equatable, Sendable {
+    let id: UUID
+    let language: String
+    let displayKind: String
+    let size: SizeState
+
+    init(_ row: ScanRow) {
+        id = row.id
+        language = row.language
+        displayKind = row.displayKind
+        size = row.size
+    }
+
+    static func == (lhs: ArtifactSunburstArtifact, rhs: ArtifactSunburstArtifact) -> Bool {
+        lhs.id == rhs.id && lhs.language == rhs.language &&
+            lhs.displayKind == rhs.displayKind && lhs.size == rhs.size
+    }
+}
+
 struct ArtifactSunburstNode: Identifiable, Equatable, Sendable {
     let id: String
-    let name: String
     let parentID: String?
     var children: [String] = []
     var total = ByteTotal()
     var statistics = ArtifactSizeStatistics()
-    var artifact: ScanRow?
-    var languages: Set<ArtifactLanguage> = []
+    var artifact: ArtifactSunburstArtifact?
+    private var languageMask: UInt8 = 0
+
+    init(id: String, parentID: String?) {
+        self.id = id
+        self.parentID = parentID
+    }
+
+    var name: String {
+        guard !id.isEmpty else { return "All artifacts" }
+        guard let slash = id.lastIndex(of: "/") else { return id }
+        return String(id[id.index(after: slash)...])
+    }
+
+    var languages: Set<ArtifactLanguage> {
+        Set(ArtifactLanguage.allCases.filter { languageMask & Self.mask(for: $0) != 0 })
+    }
+
+    mutating func includeLanguage(_ language: ArtifactLanguage) {
+        languageMask |= Self.mask(for: language)
+    }
+
+    private static func mask(for language: ArtifactLanguage) -> UInt8 {
+        switch language {
+        case .python: 1
+        case .rust: 2
+        case .swift: 4
+        }
+    }
 
     var bytes: Double { total.value }
 }
@@ -90,7 +137,7 @@ struct ArtifactSunburstSnapshot: Equatable, Sendable {
     var root: ArtifactSunburstNode { nodes[""]! }
 
     init(rows: [ScanRow]) {
-        var nodes = ["": ArtifactSunburstNode(id: "", name: "All artifacts", parentID: nil)]
+        var nodes = ["": ArtifactSunburstNode(id: "", parentID: nil)]
         for row in rows {
             Self.insert(row, into: &nodes, keepingChildrenSorted: false)
         }
@@ -118,7 +165,7 @@ struct ArtifactSunburstSnapshot: Equatable, Sendable {
                 nodes[current]!.statistics.include(row.size)
                 path = nodes[current]!.parentID
             }
-            nodes[Self.leafPath(row.relativePath)]!.artifact = row
+            nodes[Self.leafPath(row.relativePath)]!.artifact = ArtifactSunburstArtifact(row)
         }
         for row in rows.dropFirst(previousSizes.count) {
             Self.insert(row, into: &nodes, keepingChildrenSorted: true)
@@ -139,22 +186,30 @@ struct ArtifactSunburstSnapshot: Equatable, Sendable {
         let components = row.relativePath == "." ? [] : row.relativePath.split(separator: "/").map(String.init)
         var ancestors = [""]
         var parent = ""
-        for component in components {
-            let path = parent.isEmpty ? component : parent + "/" + component
-            if nodes[path] == nil {
-                nodes[path] = ArtifactSunburstNode(id: path, name: component, parentID: parent)
-                if keepingChildrenSorted {
-                    let siblings = nodes[parent]!.children
-                    var low = siblings.startIndex
-                    var high = siblings.endIndex
-                    while low < high {
-                        let middle = (low + high) / 2
-                        if siblings[middle] < path { low = middle + 1 } else { high = middle }
-                    }
-                    nodes[parent]!.children.insert(path, at: low)
-                } else {
-                    nodes[parent]!.children.append(path)
+        for (index, component) in components.enumerated() {
+            let candidate = parent.isEmpty ? component : parent + "/" + component
+            // Use the scan's original String storage for a normalized leaf.
+            let path = index == components.count - 1 && candidate == row.relativePath
+                ? row.relativePath : candidate
+            if let existing = nodes[path] {
+                // Children and ancestors share the stored path rather than keeping
+                // independently allocated copies of the same prefix.
+                parent = existing.id
+                ancestors.append(parent)
+                continue
+            }
+            nodes[path] = ArtifactSunburstNode(id: path, parentID: parent)
+            if keepingChildrenSorted {
+                let siblings = nodes[parent]!.children
+                var low = siblings.startIndex
+                var high = siblings.endIndex
+                while low < high {
+                    let middle = (low + high) / 2
+                    if siblings[middle] < path { low = middle + 1 } else { high = middle }
                 }
+                nodes[parent]!.children.insert(path, at: low)
+            } else {
+                nodes[parent]!.children.append(path)
             }
             ancestors.append(path)
             parent = path
@@ -168,10 +223,10 @@ struct ArtifactSunburstSnapshot: Equatable, Sendable {
             if !included { nodes[path]!.total.add(bytes) }
             nodes[path]!.statistics.include(row.size)
             if let language = ArtifactLanguage(rawValue: row.language) {
-                nodes[path]!.languages.insert(language)
+                nodes[path]!.includeLanguage(language)
             }
         }
-        nodes[parent]!.artifact = row
+        nodes[parent]!.artifact = ArtifactSunburstArtifact(row)
     }
 }
 

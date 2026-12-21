@@ -107,6 +107,26 @@ struct ArtifactSunburstTests {
         #expect(ArtifactSunburstSnapshot(rows: [languageRow(".", "Rust", .measuring)]).root.languages == [.rust])
     }
 
+    @Test("Compact diagram details preserve labels and older snapshots")
+    func compactDetails() throws {
+        var row = ScanRow(id: UUID(), relativePath: "Projects//Данные/repo/.git/", language: "Git",
+                          kind: .gitStorage, size: .measuring, scannerKind: "git-directory")
+        let previous = ArtifactSunburstSnapshot(rows: [row])
+        let old = try #require(previous.nodes["Projects/Данные/repo/.git"])
+        #expect(old.name == ".git")
+        #expect(previous.nodes["Projects/Данные"]?.name == "Данные")
+        #expect(old.parentID == "Projects/Данные/repo")
+        #expect(old.artifact?.id == row.id)
+        #expect(old.artifact?.displayKind == row.displayKind)
+        #expect(old.artifact?.size == .measuring)
+
+        row.size = .measured(42)
+        let updated = ArtifactSunburstSnapshot(rows: [row], updating: previous, previousSizes: [.measuring])
+        #expect(updated == ArtifactSunburstSnapshot(rows: [row]))
+        #expect(updated.nodes[old.id]?.artifact?.size == .measured(42))
+        #expect(previous.nodes[old.id]?.artifact?.size == .measuring)
+    }
+
     private func languageRow(_ path: String, _ language: String, _ size: SizeState) -> ScanRow {
         ScanRow(id: UUID(), relativePath: path, language: language, kind: .buildOutput, size: size)
     }

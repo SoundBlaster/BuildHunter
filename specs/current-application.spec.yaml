@@ -111,8 +111,10 @@ constraints:
     its existing bounded parent fallback and notice. Copy text, keyboard Copy and export strings remain intact.
 - id: view_projection
   level: MUST
-  statement: Sorting is a presentation projection; the native table data source owns current row objects. The known
-    memory regression was tested historically, not re-executed in this recovery pass.
+  statement: Sorting is a presentation projection; the table projects the source row buffer through sorted indices
+    and the native data source uses stable, indexed row objects. The diagram keeps normalized path identities, aggregate sizes and counts,
+    compact language membership and immutable display details. A refreshed snapshot preserves older snapshot values.
+    Exact report metadata and inclusive Git sizing remain the source model's responsibility.
 - id: cli_profile
   level: MUST
   statement: CLI JSON formats paths lossily and lists nested findings while summing only outer roots; language/exclusion/environment
