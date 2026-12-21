@@ -1,5 +1,12 @@
 # Claim origin, consumer sufficiency and assembly review
 
+## Rolling scan profile (draft, 2026-12-21)
+
+| Consumer | Claim and source | Limits |
+| --- | --- | --- |
+| macOS profile panel in both scan modes | `buildhunter.current.application/live_metric_rendering` binds the plots to `ScanProfileHistory.visibleSeconds` and replaces the paths together in `ScanProfilePanel`. | The domain covers the retained timestamps. The duration varies with sample cadence. The summary spans the scan. |
+| Process CPU and RAM plots | `resource_disclosure` retains separate series across missing readings. | The source and window contract do not guarantee scan speed or a frame rate on another host. |
+
 ## Git storage inventory (draft, 2026-12-19)
 
 | Consumer | Claim and source | Limits |

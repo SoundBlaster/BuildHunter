@@ -1150,6 +1150,34 @@ struct ScanProfileTests {
         #expect(history.peakEntriesPerSecond == 110)
         #expect(history.averageEntriesPerSecond == 10.1)
         #expect(history.points.first?.seconds == 401)
+        #expect(history.visibleSeconds == 401...1_000)
+    }
+
+    @Test("The time axis follows retained samples through a long scan and reset")
+    func rollingTimeAxis() {
+        var history = ScanProfileHistory()
+        #expect(history.visibleSeconds == 0...1)
+        for tick in 0...5_526 {
+            let count = UInt64(tick)
+            history.record(ScanProfileSnapshot(elapsedMicroseconds: count * 100_000, entries: count,
+                directories: 0, measuredBytes: count * 100, artifacts: 0, warnings: 0, pendingTasks: 0))
+            switch tick {
+            case 1:
+                #expect(history.visibleSeconds.contains(0.1))
+                #expect(history.visibleSeconds.lowerBound < history.visibleSeconds.upperBound)
+            case 600: #expect(history.visibleSeconds == 0.1...60)
+            case 601: #expect(history.visibleSeconds == 0.2...60.1)
+            case 3_900: #expect(history.visibleSeconds == 330.1...390)
+            case 4_029: #expect(history.visibleSeconds == 343...402.9)
+            default: break
+            }
+        }
+        #expect(history.visibleSeconds == 492.7...552.6)
+        #expect(history.averageEntriesPerSecond == 10)
+        history.record(sample(570, entries: 5_530, bytes: 553_000))
+        #expect(history.visibleSeconds == 492.8...570)
+        history = ScanProfileHistory()
+        #expect(history.visibleSeconds == 0...1)
     }
 
     @Test("Rolling chart points retain absolute identities and values")
