@@ -14,7 +14,7 @@ type Observer<'a> = dyn FnMut(&[BHSizeUpdate]) + 'a;
 pub(super) struct ProgressiveSizes<'a> {
     observe: Box<Observer<'a>>,
     interval: Duration,
-    last: Instant,
+    next: Instant,
     queued: Vec<bool>,
     dirty: Vec<usize>,
     batch: Vec<BHSizeUpdate>,
@@ -28,7 +28,9 @@ impl<'a> ProgressiveSizes<'a> {
         Self {
             observe: Box::new(observe),
             interval,
-            last: Instant::now(),
+            // Let the first visible sizes reach the window ahead of the
+            // normal refresh tick. Subsequent batches use the full interval.
+            next: Instant::now() + interval / 4,
             queued: Vec::new(),
             dirty: Vec::new(),
             batch: Vec::with_capacity(Self::BATCH_LIMIT),
@@ -45,7 +47,7 @@ impl<'a> ProgressiveSizes<'a> {
     }
 
     pub fn checkpoint(&mut self, progress: &[SubtreeProgress]) {
-        if self.dirty.is_empty() || self.last.elapsed() < self.interval {
+        if self.dirty.is_empty() || Instant::now() < self.next {
             return;
         }
         for index in self.dirty.drain(..) {
@@ -67,7 +69,7 @@ impl<'a> ProgressiveSizes<'a> {
             (self.observe)(&self.batch);
             self.batch.clear();
         }
-        self.last = Instant::now();
+        self.next = Instant::now() + self.interval;
     }
 }
 

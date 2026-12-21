@@ -6,20 +6,53 @@ a read-only scan root. Generated fixtures live under TMPDIR.
 """
 import argparse
 import math
+import os
+import sys
 import statistics
 import subprocess
 import tempfile
 from pathlib import Path
 
 
+def large_fixture(root):
+    """Create 20 GiB of pack paths with one shared 128 MiB source on APFS."""
+    if sys.platform != "darwin":
+        raise SystemExit("--large requires macOS and an APFS temporary directory")
+    import ctypes
+
+    clone = ctypes.CDLL(None, use_errno=True).clonefile
+    clone.argtypes = (ctypes.c_char_p, ctypes.c_char_p, ctypes.c_int)
+    seed = root.parent / "seed"
+    with seed.open("xb") as output:
+        for _ in range(128):
+            output.write(b"a" * 1048576)
+    for i in range(160):
+        repo = root / f"Team{i // 16:02d}" / f"Repo{i:03d}"
+        target = pack_directory(repo) / "large.pack"
+        if clone(bytes(seed), bytes(target), 0):
+            error = ctypes.get_errno()
+            raise OSError(error, os.strerror(error))
+        for j in range(12):
+            module = repo / "Sources" / f"Module{j:02d}"
+            module.mkdir(parents=True)
+            for k in range(24):
+                leaf = module / f"d{k:02d}"
+                leaf.mkdir()
+                (leaf / "example").write_bytes(b"x")
+
+
+def pack_directory(path):
+    git = path / ".git"
+    (git / "refs").mkdir(parents=True)
+    (git / "HEAD").write_bytes(b"ref: refs/heads/main\n")
+    pack = git / "objects/pack"
+    pack.mkdir(parents=True)
+    return pack
+
+
 def fixture(root, skewed):
     def repository(path, size):
-        git = path / ".git"
-        (git / "refs").mkdir(parents=True)
-        (git / "HEAD").write_bytes(b"ref: refs/heads/main\n")
-        pack = git / "objects/pack"
-        pack.mkdir(parents=True)
-        (pack / "test.pack").write_bytes(b"p" * size)
+        (pack_directory(path) / "test.pack").write_bytes(b"p" * size)
 
     if skewed:
         # A large history can be measured immediately, while tens of
@@ -79,7 +112,10 @@ def measure(command):
         raise ValueError("expected completed, nonempty Git inventory")
     t90 = discovery[math.ceil(len(roots) * 0.9) - 1]
     t80 = next(t for t, size in history if 5 * size >= 4 * visible)
-    return results, (len(roots), len(done), visible), (t90 / 1000, t80 / 1000, int(elapsed) / 1000, progress)
+    milestones = [next(t for t, size in history if size >= bound) / 1000
+                  for bound in (2_000_000_000, 10_000_000_000) if visible >= bound]
+    metrics = (t90 / 1000, t80 / 1000, int(elapsed) / 1000, progress, *milestones)
+    return results, (len(roots), len(done), visible), metrics
 
 
 def compare(args, root):
@@ -99,7 +135,7 @@ def compare(args, root):
             if expected != actual:
                 raise ValueError(f"final inventory changed in {name}, run {i+1}")
             records[name].append(metrics)
-    print("medians in ms, roots 90%, root bytes 80%, scan, progress row count")
+    print("medians in ms, roots 90%, root bytes 80%, scan, progress row count, 2 GB and 10 GB when reached")
     for name, samples in records.items():
         print(name, *(round(statistics.median(values), 2) for values in zip(*samples)))
         if args.verbose:
@@ -113,6 +149,7 @@ def main():
     source = parser.add_mutually_exclusive_group()
     source.add_argument("root", nargs="?", type=Path)
     source.add_argument("--skewed", action="store_true")
+    source.add_argument("--large", action="store_true")
     parser.add_argument("--runs", type=int, default=5)
     parser.add_argument("--verbose", action="store_true")
     args = parser.parse_args()
@@ -122,8 +159,12 @@ def main():
         compare(args, args.root)
     else:
         with tempfile.TemporaryDirectory(prefix="git-progress-") as path:
-            fixture(Path(path), args.skewed)
-            compare(args, Path(path))
+            root = Path(path) / "Repositories"
+            if args.large:
+                large_fixture(root)
+            else:
+                fixture(root, args.skewed)
+            compare(args, root)
 
 
 if __name__ == "__main__":
