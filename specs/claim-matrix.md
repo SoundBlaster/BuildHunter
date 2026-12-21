@@ -7,10 +7,12 @@
 | macOS profile panel in both scan modes | `buildhunter.current.application/live_metric_rendering` binds the plots to `ScanProfileHistory.visibleSeconds` and replaces the paths together in `ScanProfilePanel`. | The domain covers the retained timestamps. The duration varies with sample cadence. The summary spans the scan. |
 | Process CPU and RAM plots | `resource_disclosure` retains separate series across missing readings. | The source and window contract do not guarantee scan speed or a frame rate on another host. |
 
-## Git storage inventory (draft, 2026-12-19)
+## Git storage inventory (draft, updated 2026-12-21)
 
 | Consumer | Claim and source | Limits |
 | --- | --- | --- |
+| Git scheduling | `git_inventory` selects Hunter hybrid dispatch in CLI and GUI. | Queue order favors discovery. Worker finish order and time to a given byte count vary. |
+| Size updates | `git_transport` carries bounded snapshots from `src/size_updates.rs` to `git_storage_mode` for live ordering and partial results on Stop. | Nested sizes include descendants. A complete scan can finish before the first update. |
 | CLI and Mac | `buildhunter.current.scan/git_inventory` in `src/git_storage.rs` uses the existing scanner and a separate policy. | The user requested free Git scans in the Store edition, discovery and storage details. Marker heuristics, worktree categories and the bounded gitfile read are implementation choices. |
 | Mac bridge | `buildhunter.current.bridge/git_transport` copies parent IDs and storage kinds before Rust returns. | One scan generation. No Git subprocess or pointer resolution. |
 | Window, diagram, export, CLI | `buildhunter.current.application/git_storage_mode` keeps inclusive Git bytes distinct from aggregate totals. | Ordinary catalog admission, exclusions and pricing stay unchanged. Sizes do not establish recoverability. |

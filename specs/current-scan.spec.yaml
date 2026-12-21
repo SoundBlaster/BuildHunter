@@ -3,7 +3,7 @@ kind: BoundarySpec
 metadata:
   id: buildhunter.current.scan
   title: Current scanner mechanics
-  version: 0.1.0-draft.23
+  version: 0.1.0-draft.24
   status: draft
 intent:
   summary: Observe policy-selected filesystem roots with streaming sizes, warnings, cancellation and optional process
@@ -123,6 +123,15 @@ constraints:
     Git data, objects, loose buckets, packs, indexes, LFS and worktree administration sizes
     under the existing cancellation, admission and partial-result rules. This pathname
     profile does not guarantee a race-free view or validate Git object integrity.
+    Compose scheduling and byte publication independently. Default Git scans rotate
+    discovery outside selected subtrees, selected .git, objects and objects/pack paths,
+    and remaining details using the bounded Hunter hybrid schedule. Names influence
+    priority only. Discovery is best effort under worker concurrency and pressure.
+    Other modes keep depth-first dispatch. Optional progressive observers sample
+    changed unfinished inclusive totals at coordinator checkpoints about 100 ms apart.
+    Keep at most one pending index per finding and charge that storage to the finding
+    budget. Completion remains authoritative and is emitted once per measured row.
+    Progress never adds to measured bytes or changes terminal status by itself.
 - id: scoped_acquisition
   level: MUST
   statement: Experimental scan_with_candidate_access uses one explicit ScanAccess
@@ -254,7 +263,7 @@ constraints:
   level: MUST
   statement: Product scan_session::run selects the guard/backend constructors and owns
     profile/QoS setup, host construction, final status and event/report publication.
-    Hunter with_scan_session_limits owns guarded backend lifetime, the empty shared queue
+    Hunter with_scan_session_schedule owns guarded backend lifetime, the empty shared queue
     and capped worker-count selection. Its non-cloneable ScanSession token is
     consumed once to launch scoped work; root admission stays inside the guarded caller coordinator. Hunter
     starts host sampler helpers, launches workers, invokes coordinator on caller
@@ -267,7 +276,7 @@ constraints:
 - id: session_assembly
   level: MUST
   statement: Delegate guard/backend scope, queue construction and capped parallelism
-    to with_scan_session_limits and consume ScanSession::run_engine once. Allocate bounded ScanChannel
+    to with_scan_session_schedule and consume ScanSession::run_engine once. Allocate bounded ScanChannel
     at the existing point before profile/QoS capture and clone the worker producer before
     launch. EngineLaunch passes guarded Probes, raw root, cloud preflight and idle interval.
     Hunter drops the original producer before caller-thread ArtifactHandler construction
@@ -560,6 +569,7 @@ implementationBindings:
   files:
     owned:
     - src/git_storage.rs
+    - src/size_updates.rs
     - src/lib.rs
     - src/scan_session.rs
     - src/measurement.rs

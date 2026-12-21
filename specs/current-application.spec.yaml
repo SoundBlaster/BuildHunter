@@ -3,7 +3,7 @@ kind: BoundarySpec
 metadata:
   id: buildhunter.current.application
   title: Current client assembly
-  version: 0.1.0-draft.9
+  version: 0.1.0-draft.10
   status: draft
 intent:
   summary: Assemble CLI reports and independent macOS scan windows from scanner events with explicit user actions
@@ -55,6 +55,11 @@ constraints:
     when idle. Git scans are free in both editions and do not require catalog entitlement or delivery. CLI --git uses the same inventory and sandbox folder grants. Display
     inclusive sizes in an expandable table and an optional flat repository list. Count
     each physical subtree once in ancestor totals in the diagram and in report totals.
+    The window defaults to hybrid dispatch and progressive publication. Accept increasing
+    positive snapshots only for active Git rows of the current generation. Show a lower
+    bound while measuring and sort on that bound. Completion replaces the snapshot.
+    Stop preserves the last observed bytes as partial. The CLI uses hybrid dispatch
+    and emits final results without interim size messages.
     Full Git JSON exports use schema 4, scan_mode git and nested flags. CSV exposes Nested.
     Filtering the table does not change exported scope or sizes. Do not infer safe deletion.
 - id: live_metric_rendering

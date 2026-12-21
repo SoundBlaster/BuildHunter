@@ -3,7 +3,7 @@ kind: BoundarySpec
 metadata:
   id: buildhunter.current.bridge
   title: Rust/Swift scan session bridge
-  version: 0.1.0-draft.6
+  version: 0.1.0-draft.7
   status: draft
 intent:
   summary: Carry borrowed Rust scan events into a cancellable Swift stream while owning control handles, settings
@@ -53,10 +53,14 @@ interfaces:
 constraints:
 - id: git_transport
   level: MUST
-  statement: For Git mode call bh_scan_git_v1 with the standard control lifetime and
+  statement: For Git mode call bh_scan_git_v2 with the standard control lifetime and
     without importing templates. Copy the borrowed kind from discovery message and
     the enclosing finding ID from parent_id before returning. Zero indicates no parent.
     Stream ordinary progress, warning, size and terminal events through the same channel.
+    Select depth-first or hybrid dispatch independently from the optional size callback.
+    Copy each borrowed batch of up to 256 absolute byte counts into one generation-tagged
+    event before returning. A null observer requests final sizes only. Keep bh_scan_git_v1
+    on depth-first dispatch with the original event set.
     The catalog and rule-profile events belong to artifact mode.
 - id: payload_ownership
   level: MUST
