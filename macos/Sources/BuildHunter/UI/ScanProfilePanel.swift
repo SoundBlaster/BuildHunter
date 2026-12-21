@@ -80,7 +80,6 @@ struct ScanProfileSparkline: View {
 struct ScanProfilePanel: View {
     let profile: ScanProfileHistory
     let isScanning: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var metric = Metric.entries
     @Environment(\.openWindow) private var openWindow
 
@@ -92,12 +91,29 @@ struct ScanProfilePanel: View {
         var isResource: Bool { self == .cpu || self == .memory }
     }
 
+    private struct Reading {
+        let seconds: Double
+        let value: Double
+        let series: Double
+        let label: Text
+        let description: String
+    }
+
     var body: some View {
-        // Computed once per render; the chart reads them for every point.
-        let rateTop = max(1, profile.points.compactMap(rate).max() ?? 0)
-        // Found volume is cumulative, so the newest point is the largest.
+        let readings = profile.points.compactMap { point -> Reading? in
+            guard let value = rate(point) else { return nil }
+            return Reading(seconds: point.seconds, value: value, series: series(point),
+                           label: Text("\(point.seconds, format: .number.precision(.fractionLength(1))) seconds"),
+                           description: formatted(value))
+        }
+        let rateTop = max(1, readings.map(\.value).max() ?? 0)
         let foundTop = max(1, Double(profile.points.last?.measuredBytes ?? 0))
         let foundScale = rateTop / foundTop
+        let volume = metric.isResource ? [] : profile.points.map { point in
+            Reading(seconds: point.seconds, value: Double(point.measuredBytes) * foundScale, series: 0,
+                    label: Text("Found volume at \(point.seconds, format: .number.precision(.fractionLength(1))) seconds"),
+                    description: bytesLabel(Double(point.measuredBytes)))
+        }
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Picker("Metric", selection: $metric) {
@@ -112,8 +128,7 @@ struct ScanProfilePanel: View {
                 Text("\(profile.latest?.elapsedSeconds ?? 0, format: .number.precision(.fractionLength(1))) s")
                     .monospacedDigit().foregroundStyle(.secondary)
                     // Per-tick numeric interpolation retained native font-cache
-                    // buffers on macOS 27. Keep live values immediate; plot motion
-                    // is independent and remains animated.
+                    // buffers on macOS 27. Keep live values immediate.
             }
             HStack(spacing: 12) {
                 statistic("Current", id: "current", value: metric.isResource || isScanning ? current : 0)
@@ -126,36 +141,30 @@ struct ScanProfilePanel: View {
             }
             .font(.caption)
             .foregroundStyle(.secondary)
-            Chart(profile.points) { point in
+            Chart {
                 if !metric.isResource {
-                    // Total found volume shares throughput plots only.
-                    AreaMark(x: .value("Elapsed seconds", point.seconds),
-                             y: .value("Found volume", Double(point.measuredBytes) * foundScale))
+                    AreaPlot(volume, x: .value("Elapsed seconds", \.seconds), y: .value("Found volume", \.value))
                         .foregroundStyle(LinearGradient(colors: [Self.foundColor.opacity(0.35),
                                                                  Self.foundColor.opacity(0.02)],
                                                         startPoint: .top, endPoint: .bottom))
-                    LineMark(x: .value("Elapsed seconds", point.seconds),
-                             y: .value("Found volume", Double(point.measuredBytes) * foundScale),
-                             series: .value("Series", "Found volume"))
+                        .accessibilityHidden(true)
+                    LinePlot(volume, x: .value("Elapsed seconds", \.seconds), y: .value("Found volume", \.value))
+                        .accessibilityLabel(\.label)
+                        .accessibilityValue(\.description)
                         .foregroundStyle(Self.foundColor)
-                        .accessibilityLabel("Found volume at \(point.seconds, format: .number.precision(.fractionLength(1))) seconds")
-                        .accessibilityValue(bytesLabel(Double(point.measuredBytes)))
                 }
-                if let value = rate(point) {
-                    LineMark(x: .value("Elapsed seconds", point.seconds),
-                             y: .value(metric.rawValue, value),
-                             series: .value("Series", series(point)))
-                        .foregroundStyle(Self.rateColor)
-                        .accessibilityLabel("\(point.seconds, format: .number.precision(.fractionLength(1))) seconds")
-                        .accessibilityValue(formatted(value))
-                    if metric.isResource {
-                        PointMark(x: .value("Elapsed seconds", point.seconds),
-                                  y: .value(metric.rawValue, value))
-                            .symbolSize(8).foregroundStyle(Self.rateColor)
-                            .accessibilityHidden(true)
-                    }
+                LinePlot(readings, x: .value("Elapsed seconds", \.seconds),
+                         y: .value(metric.rawValue, \.value), series: .value("Series", \.series))
+                    .accessibilityLabel(\.label)
+                    .accessibilityValue(\.description)
+                    .foregroundStyle(Self.rateColor)
+                if metric.isResource {
+                    PointPlot(readings, x: .value("Elapsed seconds", \.seconds), y: .value(metric.rawValue, \.value))
+                        .symbolSize(8).foregroundStyle(Self.rateColor)
+                        .accessibilityHidden(true)
                 }
             }
+            .chartXScale(domain: profile.visibleSeconds)
             .chartYScale(domain: 0...rateTop)
             .chartXAxisLabel("Elapsed seconds")
             .chartYAxis {
@@ -175,25 +184,20 @@ struct ScanProfilePanel: View {
                     }
                 }
             }
-            // Points keep absolute timestamp identities, including when the rolling
-            // history evicts its oldest interval. Animate new samples, not slot indices.
-            .animation(sampleAnimation, value: profile.latest?.elapsedMicroseconds)
-            .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: metric)
-            .transaction { transaction in
-                // A fresh scan resets the timeline; never morph the previous scan into it.
-                if profile.points.count < 2 {
-                    transaction.animation = nil
-                    transaction.disablesAnimations = true
-                }
-            }
             .frame(height: 140)
             .overlay {
-                if metric.isResource && profile.points.compactMap(rate).isEmpty {
+                if metric.isResource && readings.isEmpty {
                     Text("No resource readings available").font(.caption).foregroundStyle(.secondary)
                 }
             }
             // Units change between metrics; never interpolate bytes into CPU percentages.
             .id(metric)
+            // Eviction changes both ends of each path and its scale at once.
+            // Interpolating consecutive paths makes the whole fill pulse at 10 Hz.
+            .transaction {
+                $0.animation = nil
+                $0.disablesAnimations = true
+            }
             .nestedAccessibilityIdentifier("chart")
             if let sample = profile.latest {
                 Text("\(sample.entries) entries · \(sample.directories) folders · \(sample.artifacts) artifacts · \(sample.warnings) warnings · \(sample.pendingTasks) pending tasks")
@@ -227,15 +231,19 @@ struct ScanProfilePanel: View {
         }
     }
 
-    private var sampleAnimation: Animation? { reduceMotion ? nil : .linear(duration: 0.1) }
-
     private static let rateColor = Color.blue
     private static let foundColor = Color.green
+
+    private static let byteFormatter: ByteCountFormatter = {
+        let formatter = ByteCountFormatter()
+        formatter.countStyle = .binary
+        return formatter
+    }()
 
     private func bytesLabel(_ bytes: Double) -> String {
         // Clamp before converting: Double(UInt64.max) does not fit back into an integer.
         let clamped = min(max(0, bytes), Double(Int64.max / 2))
-        return ByteCountFormatter.string(fromByteCount: Int64(clamped), countStyle: .binary)
+        return Self.byteFormatter.string(fromByteCount: Int64(clamped))
     }
 
     private func legend(_ title: String, color: Color) -> some View {
@@ -276,11 +284,11 @@ struct ScanProfilePanel: View {
         }
     }
 
-    private func series(_ point: ScanProfilePoint) -> String {
+    private func series(_ point: ScanProfilePoint) -> Double {
         switch metric {
-        case .cpu: "CPU-\(point.cpuSeries)"
-        case .memory: "RAM-\(point.memorySeries)"
-        default: "Rate"
+        case .cpu: point.cpuSeries
+        case .memory: point.memorySeries
+        default: 0
         }
     }
 

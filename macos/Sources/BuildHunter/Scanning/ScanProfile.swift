@@ -145,6 +145,14 @@ struct ScanProfileHistory: Sendable {
     private var cpuSeries: Double = 0
     private var memorySeries: Double = 0
 
+    /// Use the timestamps we actually retained. Samples can be sparse or arrive
+    /// at irregular intervals, so the visible duration isn't always one minute.
+    var visibleSeconds: ClosedRange<Double> {
+        guard let first = points.first, let last = points.last else { return 0...1 }
+        guard first.seconds < last.seconds else { return max(0, last.seconds - 1)...max(1, last.seconds) }
+        return first.seconds...last.seconds
+    }
+
     var averageEntriesPerSecond: Double { mean(latest?.entries ?? 0) }
     var averageBytesPerSecond: Double { mean(latest?.measuredBytes ?? 0) }
     var averageCPUPercent: Double? {
