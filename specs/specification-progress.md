@@ -3,7 +3,7 @@
 ## Memory-aware finding admission — 2026-12-21
 
 Base `05b29a943a129c9f02d5a218bec5df82cc031cab`, implementation
-`f4521e7755892680915269110455b0d7b0fb9702`. The request covers adaptive
+`0c504cc8a8c1d64a69065172cfc442c92c991535`. The request covers adaptive
 finding limits without a preference. The two expansion steps, pressure
 check and free-page thresholds are implementation choices in the draft
 `buildhunter.scan.resources` boundary.
@@ -26,7 +26,7 @@ remains unverified. Map review covered the unchanged roles above.
 SHA-256 at the implementation revision
 
 - `src/lib.rs` `3b3a52a9c231b6fec4ec6fd5e2a728bf22cfb6bb55d7b9c291e7592fd8b10a89`
-- `src/scan_budget.rs` `d810c9649f3a1fdd3b4f564bbf9d50bb342171e3105bfa24556e89f64093f82b`
+- `src/scan_budget.rs` `f951f8fb3c62abce170c6ffd9408d0c3be603dcaf7bebbdf58178c936bdae1e7`
 - `specs/resource-budget.spec.yaml` `773923331c0c6dfd3695203de851dfe5dd2dd386a3a9050af37c5eb5af1d23be`
 - `specs/hypercode/current.hc` `f4bf0580c5bd7c04acada5313084e87ded9fb5d443be77afff0174eedc06c59e`
 - `specs/hypercode/current.hcs` `6a0d4175240c2b29cb378eac076d1dffe31e00a2f1b5206447a320eb5c851806`
