@@ -21,6 +21,7 @@ WindowSession:
   boundary_spec: "buildhunter.current.application"
 ReportPresentation:
   source: "macos/Sources/BuildHunter/UI/BuildHunterWindow.swift"
+  profile: "macos/Sources/BuildHunter/Scanning/ScanProfile.swift and macos/Sources/BuildHunter/UI/ScanProfilePanel.swift supply the rolling elapsed-time domain and replace complete plot series on each update"
   implementation: "table/diagram/warnings including inclusive Git rows and the repositories-only projection; warning cells expose context Copy and Finder actions"
   folded_into: "buildhunter.current.application"
 FolderActions:

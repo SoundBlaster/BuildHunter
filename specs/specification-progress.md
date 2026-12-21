@@ -1,5 +1,38 @@
 # BuildHunter — architecture and specification progress
 
+## Rolling profile panel — 2026-12-21
+
+The macOS report panel used a zero-based automatic axis after the first
+samples had been evicted. The remaining interval occupied a shrinking part of
+the plot. `buildhunter.current.application/live_metric_rendering` now describes
+the retained, absolute time domain and simultaneous replacement of the plotted
+series. WindowSession supplies the samples to ReportPresentation in both scan
+modes. This presentation detail stays inside the existing role. The producer,
+`resource_disclosure` gaps and totals, `generation`, `git_storage_mode`, CLI,
+scanner policy, catalog, and target architecture are unchanged. Draft only.
+
+Base `e10271a1e6e023365ba7a46463dcd02ff42878ba`, implementation
+`378dc63b119da7a3b9eb58fd5619311be40c67e0`. Local scheme and string catalog
+edits are outside the change. Current HC and HCS SHA-256 respectively
+`f4bf0580c5bd7c04acada5313084e87ded9fb5d443be77afff0174eedc06c59e`
+and `ed5240bf1c86768cd66a22abb8dd686362d31d685bc1910cfa707dd7b960bbb7`.
+Hypercode CLI SHA-256
+`f9631fa8c2dcfe6c1afd57c4919617e13e84838bfc289fb94440740231684e76`
+parsed current.hc and validated current.hcs for cli and gui with the commands
+in hypercode/README.md. SpecPM 0.2.0 `make specpm-validate` returned zero errors
+and the four baseline platform warnings. These checks cover structure only.
+
+All 188 BuildHunterTests passed on macOS arm64 Debug, including
+`ScanProfileTests.rollingTimeAxis`, series gaps and lifetime statistics. A local
+NSHostingView replay at 552.6 seconds showed the plot across the panel with
+the same lines and fill present in 36 consecutive captures. A separate local
+Debug comparison with a full history, the size-sorted table, 80 synthetic
+bare repositories and 20,800 rows took 10.1 s before and 4.8 s after. These
+temporary probes describe one machine and do not establish the cause of all
+slow scans. The initial local unsigned UI runner exited before connecting.
+The UI test covers switching units, separate from the replay. The archived
+2026-10-24 receipt applies only to the earlier label workaround.
+
 ## Git storage — 2026-12-19
 
 The user requested Git discovery, worktree and storage details and free access
