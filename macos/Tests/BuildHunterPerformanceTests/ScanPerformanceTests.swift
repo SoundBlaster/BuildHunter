@@ -51,6 +51,87 @@ final class ScanPerformanceTests: XCTestCase {
                           "Rendered table must release historical full-array projections")
     }
 
+    /// A large live report, including AppKit's native table and the diagram model.
+    /// Record live allocations and the process footprint separately.
+    func testLargeReportMemory() async throws {
+        let count = 100_000
+        let scan = WindowScanModel(source: TableMemoryIdleSource())
+        let table = ScanTableModel()
+        let diagram = ArtifactDiagramModel()
+        scan.acceptDemoTarget(named: "Large report memory")
+        let generation = scan.generation
+        var measurements: [String: [String: UInt64]] = [:]
+        func capture(_ stage: String) {
+            let footprint = physicalFootprint()
+            measurements[stage] = ["malloc_bytes": liveMallocBytes(),
+                                   "footprint_bytes": footprint.current,
+                                   "peak_footprint_bytes": footprint.peak]
+        }
+        capture("initial")
+        func append(_ indices: Range<Int>, progressive: Bool) {
+            var updates: [SizeUpdate] = []
+            for index in indices {
+                let artifact = ScanArtifact(id: UUID(),
+                    relativePath: "Development/GitHub/SomeLongRepositoryName-\(index / 1000)/Sources/Package-\(index / 50)/NestedDirectoryForBuildProducts-\(index % 50)/__pycache__/my_module_\(index).cpython-312.pyc",
+                    language: "Python", kind: .cache)
+                scan.apply(.discovered(generation: generation, artifact: artifact))
+                if progressive {
+                    updates.append(SizeUpdate(artifactID: artifact.id, bytes: Int64(index + 1)))
+                } else {
+                    scan.apply(.completed(generation: generation, artifactID: artifact.id, bytes: Int64(index + 1), partial: false))
+                }
+            }
+            if progressive { scan.apply(.sizes(generation: generation, updates: updates)) }
+        }
+        append(0..<count, progressive: false)
+        capture("rows")
+        await table.refresh(from: scan)
+        let host = NSHostingView(rootView: ArtifactReportTable(scan: scan, model: table))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 600),
+                              styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentView = host
+        window.orderFront(nil)
+        defer { window.orderOut(nil); window.contentView = nil; scan.stop() }
+        renderTable(host, expectedRows: count)
+        capture("table")
+        await diagram.refresh(from: scan)
+        capture("diagram")
+        // Exercise consecutive publications of partial sizes and growing reports.
+        // The original 100,000-row snapshot can coexist with the incoming revision.
+        let updateCount = 1_000
+        for round in 1...5 {
+            let end = count + round * updateCount
+            append((end - updateCount)..<end, progressive: true)
+            await table.refresh(from: scan)
+            renderTable(host, expectedRows: end)
+            await diagram.refresh(from: scan)
+            capture("refresh_\(round)")
+        }
+        let finalCount = count + 5 * updateCount
+        let result = try JSONEncoder().encode(measurements)
+        let attachment = XCTAttachment(data: result, uniformTypeIdentifier: "public.json")
+        attachment.name = "large-report-memory.json"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        print("Large report memory: \(String(decoding: result, as: UTF8.self))")
+        XCTAssertEqual(table.rows.count, finalCount)
+        XCTAssertEqual(diagram.snapshot.root.statistics.artifactCount, finalCount)
+        XCTAssertEqual(diagram.snapshot.root.statistics.measuringCount, finalCount - count)
+        XCTAssertEqual(diagram.snapshot.root.bytes, Double(finalCount) * Double(finalCount + 1) / 2)
+    }
+
+    private func physicalFootprint() -> (current: UInt64, peak: UInt64) {
+        var info = task_vm_info_data_t()
+        var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<integer_t>.size)
+        let result = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
+            }
+        }
+        XCTAssertEqual(result, KERN_SUCCESS)
+        return (info.phys_footprint, UInt64(clamping: info.ledger_phys_footprint_peak))
+    }
+
     private func liveMallocBytes() -> UInt64 {
         var statistics = malloc_statistics_t()
         malloc_zone_statistics(nil, &statistics)
@@ -203,7 +284,7 @@ final class ScanPerformanceTests: XCTestCase {
             let start = ProcessInfo.processInfo.systemUptime
             let projection = ScanTableProjection(rows, by: order, extending: incremental ? previous : nil)
             let elapsed = ProcessInfo.processInfo.systemUptime - start
-            XCTAssertEqual(projection.rows, expected)
+            XCTAssertEqual(Array(projection), expected)
             return elapsed
         }
     }

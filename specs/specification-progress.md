@@ -1,5 +1,47 @@
 # BuildHunter — architecture and specification progress
 
+## Compact report presentation — 2026-12-21
+
+Base `673cf769338c3fec9081c41e1ab351ee3c6867c1`. The user asked to reduce
+the memory used by large interactive reports. The implementation affects
+MacApplication/ReportPresentation and the
+`buildhunter.current.application/view_projection` claim. ReportRetention
+and the CLI profile retain the existing scanner admission and export
+contract. The diagram stores compact path nodes, language bit masks, and
+immutable display details. The table shares the report row buffer with
+sorted indices and stable AppKit items. The current HC topology remains
+appropriate; its HCS ReportPresentation binding includes the three
+implementation files. Inclusive Git totals, progressive measurement,
+folder navigation and report identity retain their existing semantics.
+
+Release XCTest `testLargeReportMemory` compared the base and revised
+implementation with the same deterministic 100,000 long-path rows, native
+AppKit outline table and diagram model. Five sequential 1,000-row batches
+then grew the report using intermediate sizes. Process footprint in bytes
+was 591,938,952 versus 304,465,072 at the first complete diagram, and the
+lifetime peak was 818,939,440 versus 457,245,968. Live malloc bytes after
+the fifth update were 429,107,600 versus 261,945,520. Both runs passed and
+had matching aggregate row counts and volume. This fixture excludes real
+filesystem traversal and full Charts rendering; the peak is not a global
+application memory bound. The separate rendered-table retention and two
+incremental refresh performance tests passed, as did all 192 local Debug
+unit tests. Local Xcode was unsigned with the invocation-scoped macro
+validation bypass for pinned dependencies. SpecPM validation returned zero
+errors and four existing warnings. Hypercode parse and validation passed
+for client=cli and client=gui.
+
+Source and map SHA-256 identities for this change:
+
+- `macos/Sources/BuildHunter/Domain/ArtifactSunburst.swift` `6b007297da1bc314c1cd69e1728c2014e0a13948c533fefbab6a29409c734194`
+- `macos/Sources/BuildHunter/Scanning/WindowScanModel.swift` `eba08421d99eb974909854c651445f0e63637a9a4ddfe63e6da6637e996b1290`
+- `macos/Sources/BuildHunter/UI/BuildHunterWindow.swift` `21fec00d144cab3369a27889ff879e7ccf7cee7a1c6714cbb307814ec657212f`
+- `macos/Tests/BuildHunterPerformanceTests/ScanPerformanceTests.swift` `7d6184aa25b4b9ff1c2994f81a0c33095c01a84af2768d0d3ab1d90ec93f87c6`
+- `macos/Tests/BuildHunterTests/ArtifactSunburstTests.swift` `e7b4ab7443560e8283952e9a9681f922db0baeae002784ceeb2cb716a2b932a9`
+- `macos/Tests/BuildHunterTests/WindowScanModelTests.swift` `c4ec1c1d9ac5394e2a8348758604871679011f6f3fbb072336ca147a272a21b9`
+- `specs/current-application.spec.yaml` `b75af82282e5f7ae21803cc44f4d23a9e06e94c7640f8ce2f4a3ea045c0a37d1`
+- `specs/hypercode/current.hc` `f4bf0580c5bd7c04acada5313084e87ded9fb5d443be77afff0174eedc06c59e`
+- `specs/hypercode/current.hcs` `56ca52bedff7642372e3053c2127939c10c306a2fa979934fb9bec6b5b626ee4`
+
 ## Memory-aware finding admission — 2026-12-21
 
 Base `05b29a943a129c9f02d5a218bec5df82cc031cab`, implementation

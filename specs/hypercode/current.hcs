@@ -20,9 +20,9 @@ WindowSession:
   source: "macos/Sources/BuildHunter/Scanning/WindowScanModel.swift"
   boundary_spec: "buildhunter.current.application"
 ReportPresentation:
-  source: "macos/Sources/BuildHunter/UI/BuildHunterWindow.swift"
+  source: "macos/Sources/BuildHunter/UI/BuildHunterWindow.swift, macos/Sources/BuildHunter/Scanning/WindowScanModel.swift, macos/Sources/BuildHunter/Scanning/ArtifactDiagramModel.swift, macos/Sources/BuildHunter/Domain/ArtifactSunburst.swift"
   profile: "macos/Sources/BuildHunter/Scanning/ScanProfile.swift and macos/Sources/BuildHunter/UI/ScanProfilePanel.swift supply the rolling elapsed-time domain and replace complete plot series on each update"
-  implementation: "table/diagram/warnings including inclusive Git rows and the repositories-only projection; warning cells expose context Copy and Finder actions"
+  implementation: "stable AppKit row objects and sorted indices into the shared source buffer; compact diagram path nodes with immutable display details; inclusive Git rows and repositories-only projection; warning cells expose context Copy and Finder actions"
   folded_into: "buildhunter.current.application"
 FolderActions:
   source: "macos/Sources/BuildHunter/UI/BuildHunterWindow.swift"

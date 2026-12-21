@@ -303,13 +303,12 @@ final class WindowScanModel {
 @MainActor
 @Observable
 final class ScanTableModel {
-    private(set) var rows: [ScanRow] = []
+    private(set) var rows = ScanTableProjection([], by: [], extending: nil)
     var sortOrder: [ScanRowComparator] = [.init(column: .path)]
     @ObservationIgnored private var lastRevision: UInt64?
     @ObservationIgnored private var sourceID: UUID?
     @ObservationIgnored private var reportID: UUID?
     @ObservationIgnored private var appliedOrder: [ScanRowComparator] = []
-    @ObservationIgnored private var sortedIndices: [Int] = []
 
     func follow(_ scan: WindowScanModel) async {
         while !Task.isCancelled {
@@ -328,15 +327,14 @@ final class ScanTableModel {
         // Within one report rows are only appended and only their sizes change, so unless
         // size orders the table, the previous order stays valid for the rows it covers.
         let canMerge = sourceID == scan.id && reportID == scan.reportID && appliedOrder == order
-            && !order.contains { $0.column == .size } && sortedIndices.count <= input.count
-        let previous = canMerge ? sortedIndices : nil
+            && !order.contains { $0.column == .size } && rows.count <= input.count
+        let previous = canMerge ? rows.sortedIndices : nil
         let worker = Task.detached(priority: .userInitiated) {
             ScanTableProjection(input, by: order, extending: previous)
         }
         let projection = await withTaskCancellationHandler { await worker.value } onCancel: { worker.cancel() }
         guard !Task.isCancelled, generation == scan.generation, order == sortOrder else { return }
-        rows = projection.rows
-        sortedIndices = projection.sortedIndices
+        rows = projection
         lastRevision = revision
         sourceID = scan.id
         reportID = scan.reportID
@@ -345,17 +343,32 @@ final class ScanTableModel {
 }
 
 /// Sorted positions refer to the scanner's append-only row array.
-struct ScanTableProjection: Sendable {
+struct ScanTableProjection: RandomAccessCollection, Sendable {
+    private let source: [ScanRow]
     let sortedIndices: [Int]
-    let rows: [ScanRow]
+
+    var startIndex: Int { sortedIndices.startIndex }
+    var endIndex: Int { sortedIndices.endIndex }
+
+    subscript(position: Int) -> ScanRow { source[sortedIndices[position]] }
+
+    /// A filter of the current sorted projection, sharing the scan's immutable row buffer.
+    func repositoriesOnly() -> Self {
+        Self(source: source, sortedIndices: sortedIndices.filter { source[$0].isRepository })
+    }
+
+    private init(source: [ScanRow], sortedIndices: [Int]) {
+        self.source = source
+        self.sortedIndices = sortedIndices
+    }
 
     init(_ input: [ScanRow], by order: [ScanRowComparator], extending previous: [Int]?) {
+        source = input
         let precedes = { (left: Int, right: Int) in
             ScanRowComparator.areInIncreasingOrder(input[left], input[right], by: order)
         }
         guard let previous else {
             sortedIndices = input.indices.sorted(by: precedes)
-            rows = sortedIndices.map { input[$0] }
             return
         }
         // Only the newly discovered suffix is sorted; each new row is binary-searched into
@@ -376,6 +389,5 @@ struct ScanTableProjection: Sendable {
         }
         merged.append(contentsOf: previous[lower...])
         sortedIndices = merged
-        rows = merged.map { input[$0] }
     }
 }
