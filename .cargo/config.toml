@@ -2,9 +2,9 @@
 [source.crates-io]
 replace-with = "vendored-sources"
 
-[source."git+https://github.com/SoundBlaster/Hunter.git?rev=041d81a4c1607624ba55bed4499f454532f12b1e"]
+[source."git+https://github.com/SoundBlaster/Hunter.git?rev=ff3c5918adf66747ba510934900389d209e25112"]
 git = "https://github.com/SoundBlaster/Hunter.git"
-rev = "041d81a4c1607624ba55bed4499f454532f12b1e"
+rev = "ff3c5918adf66747ba510934900389d209e25112"
 replace-with = "vendored-sources"
 
 [source."git+https://github.com/SoundBlaster/Rifle.git?rev=af35dedf46d8c9978af1e30985f9c157a3f266c2"]

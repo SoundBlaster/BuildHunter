@@ -10,6 +10,22 @@ pub struct BHSizeUpdate {
     pub bytes: u64,
 }
 
+pub type SizeCallback = unsafe extern "C" fn(*mut std::ffi::c_void, *const BHSizeUpdate, usize);
+
+/// # Safety
+/// The callback and context must remain valid through the synchronous scan.
+/// Observers must copy borrowed storage before returning and must not unwind.
+pub(super) unsafe fn ffi_sizes<'a>(
+    callback: Option<SizeCallback>,
+    context: *mut std::ffi::c_void,
+) -> Option<ProgressiveSizes<'a>> {
+    callback.map(|observer| {
+        ProgressiveSizes::new(crate::PROFILE_INTERVAL, move |updates| unsafe {
+            observer(context, updates.as_ptr(), updates.len());
+        })
+    })
+}
+
 type Observer<'a> = dyn FnMut(&[BHSizeUpdate]) + 'a;
 pub(super) struct ProgressiveSizes<'a> {
     observe: Box<Observer<'a>>,

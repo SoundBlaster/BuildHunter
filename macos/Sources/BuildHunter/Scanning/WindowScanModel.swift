@@ -161,7 +161,7 @@ final class WindowScanModel {
         case .sizes(_, let updates):
             var changed = false
             for update in updates {
-                guard let index = rowIndices[update.artifactID], rows[index].kind == .gitStorage,
+                guard let index = rowIndices[update.artifactID],
                       rows[index].size.isMeasuring, update.bytes > (rows[index].size.bytes ?? 0) else { continue }
                 rows[index].size = .growing(update.bytes)
                 changed = true

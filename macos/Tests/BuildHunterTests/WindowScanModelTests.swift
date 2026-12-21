@@ -48,6 +48,23 @@ struct WindowScanModelTests {
         #expect(completed >= observed)
     }
 
+    @Test("Artifact sizes update the diagram and preserve the last known bytes on Stop")
+    func artifactProgress() {
+        let model = WindowScanModel(source: ControlledScanSource())
+        model.acceptDemoTarget(named: "Progress")
+        let generation = model.generation
+        let id = UUID()
+        model.apply(.discovered(generation: generation, artifact: .init(
+            id: id, relativePath: "App/.build", language: "Swift", kind: .buildOutput)))
+        for bytes: Int64 in [80, 120, 90] {
+            model.apply(.sizes(generation: generation, updates: [.init(artifactID: id, bytes: bytes)]))
+        }
+        #expect(model.rows.first?.size == .growing(120))
+        #expect(ArtifactSunburstSnapshot(rows: model.rows).root.bytes == 120)
+        model.stop()
+        #expect(model.rows.first?.size == .partial(120))
+    }
+
     @Test("Growing Git totals reorder rows, count ancestors once and survive Stop")
     func gitProgress() {
         let model = WindowScanModel(source: ControlledScanSource())

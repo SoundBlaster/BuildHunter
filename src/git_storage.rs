@@ -1,12 +1,14 @@
 //! Opt-in, read-only physical Git inventory. Never resolve a gitdir, commondir,
 //! alternates file or remote. All measurement stays in the regular scan engine.
+#[cfg(test)]
+use crate::size_updates::ProgressiveSizes;
 use crate::{
     ArtifactClassificationCode, BHScanEvent, CandidateAction, CandidateContext, CandidateNodeKind,
     Listing, Probes, ScanControl, ScanEvent, ScanOptions, ScanReport, ScanStatus,
 };
 use crate::{
     scan_session::Strategies,
-    size_updates::{BHSizeUpdate, ProgressiveSizes},
+    size_updates::{SizeCallback, ffi_sizes},
 };
 use hunter_fs_core::{WorkLane, WorkSchedule};
 use std::{
@@ -108,26 +110,53 @@ fn checkout(marker: &Path, directory: bool) -> io::Result<Option<&'static str>> 
     Ok(Some("repository"))
 }
 
+// Bits 0 through 4 are reserved for the legacy marker flags. Higher
+// bits let wide directories carry these facts without keeping any paths.
+const GIT_DIR: u32 = 1 << 8;
+const GIT_FILE: u32 = 1 << 9;
+const HEAD: u32 = 1 << 10;
+const OBJECTS: u32 = 1 << 11;
+const REFS: u32 = 1 << 12;
+const COMMON: u32 = 1 << 13;
+pub(super) const MARKER_MASK: u32 = GIT_DIR | GIT_FILE | HEAD | OBJECTS | REFS | COMMON;
+
+pub(super) fn marker_bits(children: &[(std::path::PathBuf, hunter_fs_core::EntryType)]) -> u32 {
+    children.iter().fold(0, |flags, (child, kind)| {
+        flags
+            | match child.file_name().and_then(|s| s.to_str()) {
+                Some(".git") if kind.is_dir() => GIT_DIR,
+                Some(".git") if kind.is_file() => GIT_FILE,
+                Some("HEAD") if kind.is_file() => HEAD,
+                Some("objects") if kind.is_dir() => OBJECTS,
+                Some("refs") if kind.is_dir() => REFS,
+                Some("commondir") if kind.is_file() => COMMON,
+                _ => 0,
+            }
+    })
+}
+
 fn repository(path: &Path, listing: &mut Listing, control: &ScanControl) -> Option<&'static str> {
-    let (mut head, mut objects, mut refs, mut common) = (false, false, false, false);
-    for (i, (child, kind)) in listing.children.iter().enumerate() {
-        if i % 256 == 0 && control.should_stop() {
+    let mut flags = listing.context & MARKER_MASK;
+    for chunk in listing.children.chunks(256) {
+        if control.should_stop() {
             return None;
         }
-        match child.file_name()?.to_str() {
-            Some(".git") if kind.is_dir() || kind.is_file() => match checkout(child, kind.is_dir())
-            {
-                Ok(Some(found)) => return Some(found),
-                Ok(None) => {}
-                Err(e) => listing.errors.push((child.clone(), e)),
-            },
-            Some("HEAD") => head = kind.is_file(),
-            Some("commondir") => common = kind.is_file(),
-            Some("objects") => objects = kind.is_dir(),
-            Some("refs") => refs = kind.is_dir(),
-            _ => {}
+        flags |= marker_bits(chunk);
+    }
+    if flags & (GIT_DIR | GIT_FILE) != 0 {
+        let marker = path.join(".git");
+        match checkout(&marker, flags & GIT_DIR != 0) {
+            Ok(Some(found)) => return Some(found),
+            Ok(None) => {}
+            Err(error) => listing.errors.push((marker, error)),
         }
     }
+    let (head, objects, refs, common) = (
+        flags & HEAD != 0,
+        flags & OBJECTS != 0,
+        flags & REFS != 0,
+        flags & COMMON != 0,
+    );
     if head && objects && refs {
         return Some(if path.ends_with(".git") {
             "git-directory"
@@ -294,8 +323,6 @@ pub unsafe extern "C" fn bh_scan_git_v1(
     unsafe { bh_scan_git_v2(control, root, len, 0, callback, None, context) }
 }
 
-type SizeCallback = unsafe extern "C" fn(*mut c_void, *const BHSizeUpdate, usize);
-
 /// # Safety
 /// Same lifetime as v1. Copy size batches synchronously before returning.
 /// A null size observer requests final values only.
@@ -336,11 +363,7 @@ pub unsafe extern "C" fn bh_scan_git_v2(
         })
     };
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        let sizes = size_callback.map(|observer| {
-            ProgressiveSizes::new(crate::profile::PROFILE_INTERVAL, move |updates| unsafe {
-                observer(context, updates.as_ptr(), updates.len());
-            })
-        });
+        let sizes = unsafe { ffi_sizes(size_callback, context) };
         crate::status_code(
             scan_with(
                 &root,
@@ -375,6 +398,28 @@ mod tests {
         fs::write(git.join("HEAD"), b"ref: refs/heads/main\n").unwrap();
         fs::write(git.join("objects/pack/test.pack"), [1; 8192]).unwrap();
         tree
+    }
+
+    #[test]
+    fn markers_across_pages_preserve_repositories_and_packed_objects() {
+        let tree = repository();
+        let mut reference = None;
+        for listing_entries in [65536, 1] {
+            let control = ScanControl::with_limits(crate::ScanLimits {
+                listing_entries,
+                ..Default::default()
+            });
+            let report = scan(&tree.0, ScanOptions::default(), &control, |_, _| {});
+            assert_eq!(report.status, ScanStatus::Completed);
+            let rows = report
+                .artifacts
+                .iter()
+                .map(|a| (a.relative_path.clone(), a.kind, a.bytes))
+                .collect::<std::collections::BTreeSet<_>>();
+            assert!(rows.iter().any(|(_, k, _)| *k == "repository"));
+            assert!(rows.iter().any(|(_, k, _)| *k == "pack-file"));
+            assert_eq!(reference.get_or_insert_with(|| rows.clone()), &rows);
+        }
     }
 
     #[test]

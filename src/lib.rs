@@ -959,80 +959,8 @@ fn may_classify_directory(name: &[u8], markers: u32, parent_markers: u32) -> boo
     }
 }
 
-fn list_directory(
-    path: &Path,
-    control: &ScanControl,
-    probes: &Probes,
-    legacy_policy: bool,
-) -> Listing {
-    let observe = |child: &Path, file_type, markers: &mut u32| {
-        observe_legacy_marker(child, file_type, markers, probes, legacy_policy)
-    };
-    let bounded = if let Some(access) = probes.access {
-        hunter_fs_core::collect_directory_events_with_limits(
-            0,
-            control.limits.listing(),
-            |emit, budget_stop| {
-                if let Err(error) = probes.record_directory(path) {
-                    emit(hunter_fs_core::DirectoryEvent::Error {
-                        path: path.to_owned(),
-                        error,
-                    });
-                    return DirectoryVisit::OpenFailed;
-                }
-                access.visit_directory(
-                    path,
-                    &mut || control.should_stop() || budget_stop(),
-                    &mut |event| {
-                        emit(match event {
-                            hunter_fs_core::DirectoryEvent::Error { path, error } => {
-                                let error = probes.describe_error(&path, error);
-                                hunter_fs_core::DirectoryEvent::Error { path, error }
-                            }
-                            event => event,
-                        });
-                    },
-                )
-            },
-            observe,
-        )
-    } else {
-        hunter_fs_core::collect_directory_with_limits(
-            path,
-            probes.read_dir(path),
-            0,
-            control.limits.listing(),
-            || control.should_stop(),
-            observe,
-        )
-    };
-    control
-        .usage
-        .peak_listing_entries
-        .fetch_max(bounded.listing.children.len() as u64, Ordering::Relaxed);
-    control
-        .usage
-        .peak_listing_weight
-        .fetch_max(bounded.retained_weight as u64, Ordering::Relaxed);
-    if let Some(limit) = bounded.limit {
-        control.exhaust(match limit {
-            hunter_fs_core::ListingLimit::Entries => ScanLimit::ListingEntries,
-            hunter_fs_core::ListingLimit::Errors => ScanLimit::ListingErrors,
-            hunter_fs_core::ListingLimit::Weight => ScanLimit::ListingWeight,
-        });
-    }
-    let listing = bounded.listing;
-    if bounded.visit == DirectoryVisit::OpenFailed {
-        return listing;
-    }
-    #[cfg(test)]
-    let mut listing = listing;
-    #[cfg(test)]
-    if let Err(error) = probes.hook(ProbePoint::Listed, path) {
-        listing.errors.push((path.to_owned(), error));
-    }
-    listing
-}
+mod directory_pages;
+use directory_pages::list_directory;
 
 /// Context interpretation and intentional marker-link following stay product-owned.
 fn observe_legacy_marker(
@@ -1064,6 +992,7 @@ struct DirNode {
 /// Product branch interpretation retained across routing and deferred measurement.
 /// `chain` includes a selected directory; `parent_len` is the ancestry above it.
 struct ArtifactBranch {
+    paged: bool,
     chain: Vec<u64>,
     parent_len: usize,
 }
@@ -1178,6 +1107,13 @@ where
         listing: &mut Listing,
     ) -> ListingAction<ArtifactBranch> {
         self.prepare_directory(state, listing)
+    }
+    fn route_pages(
+        &mut self,
+        plan: &BranchPlan<ArtifactBranch>,
+        route: impl FnMut(&mut Self, Vec<(PathBuf, hunter_fs_core::EntryType)>) -> bool,
+    ) -> bool {
+        !plan.context.paged || self.replay_pages(&plan.path, &plan.context, route)
     }
     fn select(
         &mut self,
@@ -1620,6 +1556,7 @@ where
         } = state;
         let parent_len = chain.len();
         let name = path.file_name().map(os_str_bytes).unwrap_or_default();
+        let paged = listing.context & directory_pages::PAGED != 0;
         let own_markers = listing.context & MARKER_PYVENV_CFG;
         let parent_markers =
             if self.legacy_policy && matches!(name.as_ref(), b"target" | b"build" | b"dist") {
@@ -1657,7 +1594,11 @@ where
             return ListingAction::Abandon;
         }
         if action == CandidateAction::Prune {
-            return ListingAction::Complete(ArtifactBranch { chain, parent_len });
+            return ListingAction::Complete(ArtifactBranch {
+                chain,
+                parent_len,
+                paged,
+            });
         }
         if let CandidateAction::Classify(code) = action {
             let Some(id) = self.discover(&path, parent_len > 0, code.language, code.kind, false)
@@ -1674,11 +1615,18 @@ where
             }
             self.io_error(&error_path, error, &chain);
         }
+        if paged {
+            listing.context &= !directory_pages::PAGED & !git_storage::MARKER_MASK;
+        }
         ListingAction::Traverse(BranchPlan {
             path,
             include_directory: !chain.is_empty(),
             root_metadata,
-            context: ArtifactBranch { chain, parent_len },
+            context: ArtifactBranch {
+                chain,
+                parent_len,
+                paged,
+            },
         })
     }
 
@@ -3500,6 +3448,7 @@ mod tests {
             profile: None,
         };
         let branch = ArtifactBranch {
+            paged: false,
             chain: Vec::new(),
             parent_len: 0,
         };

@@ -97,8 +97,8 @@ final class RustScanEventSource: ScanEventSource {
                 }
                 defer { bh_catalog_destroy(catalog) }
                 return rootBytes.withUnsafeBytes { root in
-                    bh_scan_catalog_v1(control, catalog, root.baseAddress?.assumingMemoryBound(to: UInt8.self), root.count,
-                        0, 0, buildHunterCatalogEventCallback, retainedContext)
+                    bh_scan_catalog_v2(control, catalog, root.baseAddress?.assumingMemoryBound(to: UInt8.self), root.count,
+                        0, 0, buildHunterCatalogEventCallback, buildHunterSizeCallback, retainedContext)
                 }
             }()
             job.finish(ruleProfile: context.terminalRuleProfile)
