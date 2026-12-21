@@ -10,7 +10,7 @@ intent:
 scope:
   boundedContext: scan_resources
   includes:
-  - Immutable ScanLimits in a single-use ScanControl; weighted nonblocking task admission, bounded responses, listing and optional batch retention, findings/progress, warnings, client diagnostics and pending profile samples; CLI/GUI metadata and explicit loss reporting.
+  - Fixed explicit ScanLimits and bounded default findings growth in a single-use ScanControl; weighted nonblocking task admission, bounded responses, listing and optional batch retention, findings/progress, warnings, client diagnostics and pending profile samples; CLI/GUI metadata and explicit loss reporting.
   excludes:
   - A process-wide RSS ceiling, allocator/table overhead, arbitrary callbacks, opaque filesystem/provider allocations, multiple windows or hard interruption of syscalls.
 provides:
@@ -33,7 +33,7 @@ interfaces:
   inbound:
   - id: select_limits
     kind: library
-    summary: ScanControl::with_limits(ScanLimits) selects immutable limits before a single scan; new uses documented defaults. resource_limit and resource_usage_json expose first limit and observed high water.
+    summary: ScanControl::with_limits(ScanLimits) selects immutable limits before a single scan; new uses documented defaults. At normal macOS pressure retry findings at 150000 / 48 MiB then 200000 / 64 MiB only with at least 1 then 2 GiB free respectively. Unknown headroom prevents expansion. Report active limits. resource_limit and resource_usage_json expose first limit and observed high water.
   outbound: []
 constraints:
 - id: profile_retention
