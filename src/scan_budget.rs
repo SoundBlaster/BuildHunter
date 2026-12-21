@@ -319,12 +319,6 @@ pub(crate) fn available_memory() -> Option<u64> {
 #[cfg(target_os = "macos")]
 #[allow(deprecated)]
 pub(crate) fn available_memory() -> Option<u64> {
-    unsafe extern "C" {
-        fn mach_port_deallocate(
-            task: libc::mach_port_t,
-            name: libc::mach_port_t,
-        ) -> libc::kern_return_t;
-    }
     // Fail closed on unsupported or sandbox-denied probes. Free pages
     // alone are conservative, excluding potentially reclaimable caches.
     unsafe {
@@ -344,14 +338,15 @@ pub(crate) fn available_memory() -> Option<u64> {
         }
         let mut stats = std::mem::zeroed::<libc::vm_statistics64>();
         let mut count = libc::HOST_VM_INFO64_COUNT;
-        let host = libc::mach_host_self();
+        // Hold one host send right for the process lifetime, shared by all scans.
+        static HOST: std::sync::OnceLock<libc::mach_port_t> = std::sync::OnceLock::new();
+        let host = *HOST.get_or_init(|| libc::mach_host_self());
         let result = libc::host_statistics64(
             host,
             libc::HOST_VM_INFO64,
             (&raw mut stats).cast(),
             &mut count,
         );
-        mach_port_deallocate(libc::mach_task_self(), host);
         if result != 0 || count != libc::HOST_VM_INFO64_COUNT {
             return None;
         }
