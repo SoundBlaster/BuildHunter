@@ -3,10 +3,10 @@
 ## Hybrid Git inventory — 2026-12-21
 
 Source base `eb72cc9a5f3c664785309f9c31b1bce628524338`, implementation
-`62650422190f842ab175c5b8bdd755d548bf2804`, Hunter
+`b9cd0f5e3569aec813cc4758d44f0df58dd3c57d`, Hunter
 `041d81a4c1607624ba55bed4499f454532f12b1e` (merged via Hunter #31).
 The user asked for independently selectable traversal and progressive totals.
-Weighted dispatch, the 100 ms cadence and 256-row batches are implementation
+Weighted dispatch, the 25 ms first tick, 100 ms cadence and 256-row batches are implementation
 choices. All changed contracts remain descriptive drafts.
 
 The existing GitStorage, ScanSession, GuardedQueue and ByteAggregation roles

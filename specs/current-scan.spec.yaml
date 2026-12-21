@@ -128,7 +128,8 @@ constraints:
     and remaining details using the bounded Hunter hybrid schedule. Names influence
     priority only. Discovery is best effort under worker concurrency and pressure.
     Other modes keep depth-first dispatch. Optional progressive observers sample
-    changed unfinished inclusive totals at coordinator checkpoints about 100 ms apart.
+    changed unfinished inclusive totals at coordinator checkpoints after an initial
+    25 ms delay, then about 100 ms apart.
     Keep at most one pending index per finding and charge that storage to the finding
     budget. Completion remains authoritative and is emitted once per measured row.
     Progress never adds to measured bytes or changes terminal status by itself.
