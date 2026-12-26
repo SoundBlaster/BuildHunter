@@ -7,6 +7,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import specgraph_scanner as scanner
+
 ROOT = Path(__file__).resolve().parents[1]
 NODES = ROOT / "specs/nodes"
 if not os.environ.get("SPECGRAPH_ROOT"):
@@ -17,12 +19,13 @@ if subprocess.check_output(["git", "-C", ENGINE, "rev-parse", "HEAD"], text=True
     sys.exit(f"Expected SpecGraph {PIN}")
 if subprocess.check_output(["git", "-C", ENGINE, "status", "--porcelain", "--", "tools"]):
     sys.exit("SpecGraph tools differ from the pinned checkout")
+# Only import engine internals after checking the pinned toolset.
 sys.path.insert(0, str(ENGINE / "tools"))
 
-from product_workspace_next_moves import build_product_workspace_next_moves
-from spec_yaml import dump_canonical_yaml, lint_file, load_yaml_text
-from supervisor import detect_cycles, inspect_canonical_graph_health, load_specs_from_dir
-from traceability.criterion_inputs import parse_inventory
+from product_workspace_next_moves import build_product_workspace_next_moves  # noqa: E402
+from spec_yaml import dump_canonical_yaml, lint_file, load_yaml_text  # noqa: E402
+from supervisor import detect_cycles, inspect_canonical_graph_health, load_specs_from_dir  # noqa: E402
+from traceability.criterion_inputs import parse_inventory  # noqa: E402
 
 # Stable IDs, independent of manifest order. Never reuse retired numbers.
 IDS = {
@@ -101,7 +104,7 @@ def project(path, spec, providers):
     }
 
 
-def sync(write):
+def sync(write, owners):
     providers = {}
     package = load_yaml_text((ROOT / "specpm.yaml").read_text())
     boundaries = {}
@@ -133,6 +136,24 @@ def sync(write):
             if old["specification"]["origin"] != "specpm_projection":
                 sys.exit(f"Hand-authored node collision at {target}")
             projected["updated_at"] = old["updated_at"]
+        if key == scanner.BOUNDARY:
+            if old is None:
+                sys.exit("Restore the annotated scanner parent before projecting")
+            # Preserve the exact canonical statements and the reviewed ordering per slice.
+            clauses = {item["id"]: text for item, text in zip(
+                spec["constraints"], projected["acceptance"], strict=True
+            )}
+            if clauses.keys() != owners.keys() or len(clauses) != len(spec["constraints"]):
+                sys.exit(f"Scanner partition mismatch: {clauses.keys() ^ owners.keys()}")
+            projected["specification"]["review"] = old["specification"]["review"]
+            projected["specification"]["claim_owners"] = owners
+            for owner in set(owners.values()):
+                data = load_yaml_text((NODES / f"{owner}.yaml").read_text())
+                expected = [clauses[name] for name in data["specification"]["review"]]
+                if data["acceptance"] != expected:
+                    sys.exit(f"{owner}: scanner criteria changed. Review the affected claims before sync")
+                if owner == scanner.PARENT:
+                    projected["acceptance"] = expected
         if old != projected:
             if write:
                 if target.exists():
@@ -144,12 +165,13 @@ def sync(write):
         target.write_text(text)
 
 
-def check(impact):
+def check(impact, owners, verify):
     nodes = load_specs_from_dir(NODES)
     index = {node.id: node for node in nodes}
     if len(index) != len(nodes) or detect_cycles(nodes):
         sys.exit("Duplicate ID or dependency cycle")
     claims = {}
+    reviews = []
     oversized = []
     count = 0
     direct_tests = 0
@@ -168,6 +190,11 @@ def check(impact):
         if any(item["kind"] == "oversized_spec" for item in health["observations"]):
             oversized.append(node.id)
         info = node.data["specification"]
+        if node.id in owners.values():
+            for rule, evidence in info["review"].items():
+                reviews.append((node.id, rule, evidence))
+            if health["observations"]:
+                sys.exit(f"{node.id}: scanner graph health {health['observations']}")
         for edge in node.depends_on + node.data["refines"] + info.get("optional_providers", []):
             if edge not in index:
                 sys.exit(f"{node.id}: missing {edge}")
@@ -179,7 +206,8 @@ def check(impact):
                 claim = info["boundary"] + "#" + rule["id"]
                 if claim in claims:
                     sys.exit(f"Duplicate claim {claim}")
-                claims[claim] = node.id
+                owner = owners[rule["id"]] if info["boundary"] == scanner.BOUNDARY else node.id
+                claims[claim] = owner
                 kinds = {
                     e["kind"] for e in source["evidence"]
                     if "constraints." + rule["id"] in e["supports"]
@@ -190,7 +218,7 @@ def check(impact):
                 print("No direct SpecPM evidence:", info["boundary"] + "#" + gap)
     for node in nodes:
         info = node.data["specification"]
-        if info["origin"] == "specpm_projection":
+        if info["origin"] in {"specpm_projection", "scanner_slice"}:
             continue
         if info["origin"] not in {"recovered", "proposal"}:
             sys.exit(f"{node.id}: unsupported origin")
@@ -219,17 +247,29 @@ def check(impact):
     print(f"{len(nodes)} nodes, {len(claims)} imported constraints, {count} criteria")
     print(f"Direct test references: {direct_tests}, paired with source: {direct_pairs}")
     print("Split candidates:", ", ".join(oversized))
+    print(f"Scanner: {len(owners)} criteria in {len(set(owners.values()))} nodes")
+    if verify:
+        scanner.verify_scanner(ROOT, reviews)
     if impact:
         if impact not in claims:
             sys.exit(f"Unknown claim {impact}")
         rule = impact.split("#", 1)[1]
-        source = index[claims[impact]].data["specification"]["source"]
+        boundary = impact.split("#", 1)[0]
+        source = index[node_id(boundary)].data["specification"]["source"]
+        if boundary == scanner.BOUNDARY:
+            evidence = index[claims[impact]].data["specification"]["review"][rule]
+            for anchor in evidence["source"] + evidence["tests"]:
+                print("Scanner", anchor)
+            print("Review scope", evidence["review"])
         for item in load_yaml_text((ROOT / source).read_text())["evidence"]:
             if "constraints." + rule in item["supports"]:
                 print("SpecPM", item["kind"], item["path"])
+        # Propagate from the owning slice through its contract and required consumers.
         affected = {claims[impact]}
         while True:
             new = {n.id for n in nodes if affected.intersection(n.depends_on)}
+            for current in affected:
+                new.update(index[current].data["refines"])
             if new <= affected:
                 break
             affected.update(new)
@@ -274,8 +314,14 @@ if __name__ == "__main__":
     parser.add_argument("--sync", action="store_true", help="rewrite only registered projections")
     parser.add_argument("--impact", metavar="BOUNDARY#CONSTRAINT")
     parser.add_argument("--replay", action="store_true", help="compare the two #180 snapshots")
+    parser.add_argument("--verify-scanner", action="store_true", help="run the macOS scanner evidence suites")
     args = parser.parse_args()
-    sync(args.sync)
-    check(args.impact)
+    specs = load_specs_from_dir(NODES)
+    parent = next((node for node in specs if node.id == scanner.PARENT), None)
+    if parent is None:
+        sys.exit("Missing scanner parent")
+    owners = scanner.scanner_owners(ROOT, parent, specs)
+    sync(args.sync, owners)
+    check(args.impact, owners, args.verify_scanner)
     if args.replay:
         replay_alias_fix()
