@@ -1,5 +1,16 @@
 # BuildHunter — architecture and specification progress
 
+## [SpecGraph product workspace pilot](specgraph-pilot.md) — 2026-12-26
+
+Recovered at `800d6a139e96449611758bc0bcb8cdf6751a7377`.
+The 17 draft boundaries keep their SpecPM IDs and source authority. Read-only
+impact analysis follows capability providers. The startup disk refinement
+adds test anchors to the current traversal claim. Git visibility is a proposed
+measurement under the existing inventory, client and resource boundaries.
+Runtime ownership, profiles, effects and both Hypercode maps still describe
+the same system. Current and target map identities are recorded in the
+[pilot review](specgraph-pilot.md#validation-record).
+
 ## Startup disk directory aliases — 2026-12-26
 
 Base `2b48c8f142cddec3a2bae04d3916dc0e6b0f5224`. The user reported possible duplicate paths.

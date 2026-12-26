@@ -1,0 +1,42 @@
+id: BH-SPEC-0010
+title: Hunter target boundary
+kind: spec
+created_at: '2026-12-26T04:14:00Z'
+updated_at: '2026-12-26T04:14:00Z'
+status: outlined
+depends_on: []
+refines: []
+allowed_paths:
+- specs/nodes/BH-SPEC-0010.yaml
+specification:
+  origin: specpm_projection
+  boundary: hunter.design.scan
+  source: specs/hunter-design.spec.yaml
+  source_sha256: ed91bca062f4f0561157286cf5568feef5fa79769fdd482581e174d64ff9d7ee
+  draft_version: 0.1.0-draft.5
+  scope_type: target
+  intent: Provide reusable filesystem traversal, requested metadata/measurement and scan lifecycle without
+    artifact knowledge.
+  excludes:
+  - Artifact names, ecosystems, filter IDs, plugin interpretation, UI, Store licensing, indexing and LLM.
+  optional_providers: []
+  external_capabilities:
+  - id: platform.filesystem.metadata
+    optional: false
+    summary: Host grants effective filesystem access; Hunter cannot elevate permissions.
+  missing_direct_support: []
+acceptance:
+- '[generic_facts] MUST Move fixed artifact candidate/prefetch/marker vocabulary out of Hunter. Hunter
+  acquires only facts declared by a bounded host plan and returns raw filesystem identity without language/kind
+  codes.'
+- '[no_product_dependency] MUST Hunter MUST NOT import Rifle or BuildHunter. A product-owned in-process
+  adapter supplies selection decisions through a generic seam; no dependency cycle.'
+- '[lifecycle] MUST Cancellation requests stop further useful work, unblock app-owned queues and preserve
+  partial outcomes; completion means workers and borrowed callbacks have ended before host access is released.'
+- '[io_contract] MUST Preserve size units, live-tree/cloud semantics and host permissions. Define symlink
+  marker behavior explicitly before extraction; do not silently alter it under a code move.'
+- '[memory_budget] MUST Separate bounded transport from retained result storage and pending-work/arena
+  budgets. Establish measured acceptance before claiming bounded whole-scan memory.'
+- '[plugin_fact_acquisition] MUST The proposed BuildHunter v1 adapter requests bounded own/parent marker
+  facts with explicit unknown reasons and a no-follow, selected-tree scope. This proposal must be accepted
+  and tested against legacy symlink behavior before integration; it is not current conformance.'

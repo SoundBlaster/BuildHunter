@@ -1,0 +1,39 @@
+id: BH-SPEC-0180
+title: Preserve one public route to a verified startup disk directory
+kind: spec
+created_at: '2026-12-26T04:14:00Z'
+updated_at: '2026-12-26T04:14:00Z'
+status: outlined
+refines:
+- BH-SPEC-0004
+depends_on: []
+allowed_paths:
+- specs/nodes/BH-SPEC-0180.yaml
+specification:
+  origin: recovered
+  claim: buildhunter.current.scan#startup_disk_aliases
+  before: 2b48c8f142cddec3a2bae04d3916dc0e6b0f5224
+  observed_at: 800d6a139e96449611758bc0bcb8cdf6751a7377
+  owner: SharedRuntime/Scanner/Traversal
+  profiles:
+  - cli
+  - gui
+  observation: The macOS probe reported two spellings of one file through /Users and /System/Volumes/Data/Users.
+    A leading slash alone was never confirmed.
+  references:
+  - docs/live-tree-scanning.md
+  - specs/hypercode/current.hcs
+  - specs/specification-progress.md
+  anchors:
+    src/lib.rs:
+    - is_data_volume_alias
+    - only_root_scan_prunes_verified_public_data_aliases
+    - root_observer_receives_public_users_once_on_a_split_startup_disk
+  verification_limit: The observer test can return early on an unsplit disk. The historical probe is recorded
+    separately in the progress log.
+acceptance:
+- At / under native macOS traversal, omit only a known backing directory with matching no-follow device
+  and inode. Keep its public route without duplicate bytes or an alias warning.
+- Preserve explicit subtree roots, unique Data entries, symlinks, uncertain identity and scoped backend
+  policy.
+- When the split-volume precondition holds the candidate observer sees /Users exactly once.
