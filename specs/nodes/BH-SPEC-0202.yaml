@@ -1,0 +1,91 @@
+id: BH-SPEC-0202
+title: Root observation and macOS traversal admission
+kind: spec
+created_at: '2026-12-26T04:30:00Z'
+updated_at: '2026-12-26T04:30:00Z'
+status: outlined
+refines:
+- BH-SPEC-0206
+depends_on: []
+allowed_paths:
+- specs/nodes/BH-SPEC-0202.yaml
+specification:
+  origin: scanner_slice
+  boundary: buildhunter.current.scan
+  owner: SharedRuntime/Scanner/Traversal
+  review:
+    root_admission:
+      source:
+      - src/lib.rs::scan_skip_reason
+      - src/lib.rs::initialize
+      - vendor/hunter-fs-core/src/admission.rs::admit_root
+      - vendor/hunter-fs-core/src/engine.rs::run
+      tests:
+      - core::admission::tests::allowed_preflight_precedes_one_observation_and_keeps_metadata
+      - core::admission::tests::skipped_reason_can_borrow_non_send_state_without_metadata
+      - core::coordinator::tests::unavailable_root_retains_os_error_and_host_decides_whether_to_drive
+      - app::tests::missing_selected_root_remains_incomplete_instead_of_child_churn
+      - app::tests::selected_cloud_location_is_marked_without_filesystem_probes
+      review: Skip, unavailable and admitted paths exercised. The host owns warnings and status.
+    root_backend:
+      source:
+      - src/lib.rs::symlink_metadata
+      - src/lib.rs::initialize
+      - vendor/hunter-fs-core/src/admission.rs::admit_root
+      tests:
+      - app::tests::selected_file_reuses_root_metadata_even_with_precancelled_startup
+      - app::tests::missing_selected_root_remains_incomplete_instead_of_child_churn
+      - app::tests::selected_symlink_roots_never_follow_file_directory_or_dangling_targets
+      - app::tests::disappearance_of_selected_root_remains_an_error
+      review: Covers reuse on cancellation, missing root and final links. Intermediate pathname races
+        remain.
+    managed_locations:
+      source:
+      - src/lib.rs::excluded_scan_location
+      - src/lib.rs::scan_skip_reason
+      - src/lib.rs::select
+      tests:
+      - app::tests::managed_cloud_paths_match_only_standard_user_locations
+      - app::tests::devicefs_exclusion_matches_only_its_managed_namespace
+      - app::tests::selected_devicefs_root_and_descendant_skip_all_filesystem_probes
+      - app::tests::discovered_devicefs_is_skipped_before_child_routing
+      - app::tests::selected_cloud_location_is_marked_without_filesystem_probes
+      - app::client_scan_tests::catalog_clients_skip_devicefs_without_marker_facts_or_diagnostics
+      review: Lexical component boundaries and zero probes tested on macOS. Provider-specific mounts outside
+        these names are outside scope.
+    startup_disk_aliases:
+      source:
+      - src/lib.rs::is_data_volume_alias
+      - src/lib.rs::select
+      tests:
+      - app::tests::only_root_scan_prunes_verified_public_data_aliases
+      - app::tests::root_observer_receives_public_users_once_on_a_split_startup_disk
+      review: The observer can return early. Record volume identity separately. Inconclusive metadata
+        falls through in source. See BH-SPEC-0180 for history.
+acceptance:
+- '[root_admission] MUST Delegate initial managed-location preflight and metadata sequencing to Hunter
+  ScanEngine::run through TraversalCoordinator calling admit_root. ArtifactHandler Skipped handling warns
+  and declines initialization before the result pump/finish callback; Unavailable warns but retains the
+  existing pump/finalization path. Observed Directory/Entry uses original metadata and existing scheduling/classification.
+  Cloud guard lifetime, lexical managed-location policy and product status stay local; no stop check is
+  added before root observation.'
+- '[root_backend] MUST After managed-location admission, observe the selected root once through the guarded
+  Probes backend. Reuse returned metadata for directory startup or selected-entry measurement, even when
+  startup was pre-cancelled. Missing selected roots remain warnings/Incomplete rather than ordinary child
+  churn. Final root symlinks are entries and are not followed; intermediate components/read_dir remain
+  path-based with existing race limits. Probes preserves error decoration, hooks and counters; marker
+  following and the decision to request bulk acquisition stay product-owned.'
+- '[managed_locations] MUST On macOS, lexically exclude each user''s Library/Mobile Documents, Library/CloudStorage
+  and Library/Developer/CoreDevice/DeviceFS namespaces, including their descendants and the /System/Volumes/Data/Users
+  spelling. Normalize dot/parent components without filesystem resolution; do not use HOME. Do not match
+  the Shared account; preserve exact path-component boundaries. Selected excluded roots are warned before
+  root metadata, markers or listings; recursively discovered excluded paths are warned and skipped before
+  child routing/classification. A skipped namespace preserves warning/Incomplete semantics, with affected
+  artifact ancestry partial. DeviceFS is a connected-device namespace, not a local build inventory. This
+  is product path policy even when the namespace is unmounted, not detection of every mount/provider or
+  a symlink confinement guarantee. Non-macOS admission is unchanged.'
+- '[startup_disk_aliases] MUST On a standard macOS scan rooted at /, skip a recognized Data backing directory
+  during child admission only when both it and the corresponding public directory have the same device
+  and inode under no-follow metadata checks. Preserve explicit subtree scans, distinct entries, symlinks,
+  and traversal on inconclusive identity. Scoped backends retain their own access policy. A confirmed
+  alias adds no warning or duplicate bytes.'

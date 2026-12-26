@@ -1,0 +1,64 @@
+id: BH-SPEC-0009
+title: Opt-in rule profiling and author documentation
+kind: spec
+created_at: '2026-12-26T04:14:00Z'
+updated_at: '2026-12-26T04:14:00Z'
+status: outlined
+depends_on:
+- BH-SPEC-0014
+refines: []
+allowed_paths:
+- specs/nodes/BH-SPEC-0009.yaml
+specification:
+  origin: specpm_projection
+  boundary: buildhunter.rules.profile
+  source: specs/rule-profiling.spec.yaml
+  source_sha256: a450335c0458bd35379dd9b7c17e3684c849e078bfcfb2ffeee5445acd072880
+  draft_version: 0.1.0-draft.1
+  scope_type: legacy
+  intent: Let maintainers and free user-template authors identify costly rules and compare semantically
+    equivalent scans using bounded counters and explicit timing scope.
+  excludes:
+  - Per-rule filesystem I/O, CPU/RAM attribution, percentiles, expression traces, historical comparison
+    UI and calibrated latency guarantees.
+  - CLI template import, Swift SDK, Store delivery, subscriptions or paid authoring.
+  optional_providers: []
+  external_capabilities:
+  - id: rifle.program.evaluate
+    optional: false
+    summary: Pinned Rifle evaluate_timed returns the same owned outcomes/errors/order with one duration
+      per rule.
+  missing_direct_support: []
+acceptance:
+- '[opt_in] MUST Profiling is free, default off and independent of throughput/CPU/RAM sampling. Capture
+  preference per scan. Ordinary rule evaluation reads no per-rule clocks. Preserve classification, artifact
+  IDs/bytes/status, marker observations, cancellation and terminal ordering; never replay a rule only
+  for timing.'
+- '[identity_phases] MUST Key metrics by package, target, local rule ID and preliminary/resolved phase.
+  Bind accumulators to catalog digest and exclusions. Count actual calls/evaluations/results, including
+  intentional preliminary unknowns; do not present checks or true results as artifact counts. Disabled
+  rules are absent, unexecuted enabled rules have zero counters. Errors are separate from false; aborted
+  calls can contribute unevaluated skips.'
+- '[timing_scope] MUST Sum and maximize Rifle monotonic wall duration for expression and owned outcome
+  construction; derive mean or null for zero evaluations. Exclude parsing/compilation, type checks, bindings,
+  dispatch, acquisition, sizing, aggregation and UI. Explain timer/scheduling overhead and repeated representative
+  Release comparisons; no per-rule CPU/RAM or shared-marker I/O attribution.'
+- '[bounded_collection] MUST Retain two fixed counter groups per enabled rule, at most 8192 serialized
+  rows, with saturating UInt64 totals. No per-path events/history and no mutable state in the shared catalog.
+  Serialize one aggregate before Finished, including partial completed work on cancellation/failure; normal
+  scans emit no rule-profile event.'
+- '[ownership] MUST Copy optional event-8 metadata within 16 MiB, validate shape/count/identities and
+  retain only owned generation-tagged Swift data. Export the finished scan identity and all metrics in
+  JSON. Rule windows hold scan-status-labelled value snapshots independent of later rescans; raw metric
+  rows contain no candidate paths. CLI creates a previously absent selected output after traversal and
+  refuses existing destinations.'
+- '[stopped_delivery] MUST GUI Stop immediately freezes ordinary report events and cancels traversal,
+  then asynchronously accepts at most one validated terminal rule-profile snapshot for that stopped report.
+  Include its captured catalog when Stop discarded the queued catalog event. Check report identity, stopped
+  generation, catalog digest and exclusions; rescan/replacement cancels the terminal consumer and rejects
+  late snapshots. No synchronous worker wait is added to Stop. If catalog preparation failed before metrics
+  existed, the terminal stream ends without a profile.'
+- '[author_docs] MUST Document supported syntax/bindings/operators/unknowns, full importable example,
+  admission diagnostics/limits, positive/negative fixtures and profiling commands/units/limitations. Keep
+  implemented marker policy separate from proposed stricter descriptor policy. Agent-generated JSON must
+  pass admission and semantic fixture scans.'

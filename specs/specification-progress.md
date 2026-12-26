@@ -1,5 +1,27 @@
 # BuildHunter — architecture and specification progress
 
+## [Scanner decomposition and evidence](scanner-review.md) — 2026-12-26
+
+The current scan draft now projects its 24 constraints to BH-SPEC-0004 and
+eight refinements. SpecGraph review links close the project-side trace gaps for
+scoped acquisition and startup disk aliases. The SpecPM draft text and its
+evidence declarations retain their original identity. Tests exercise scoped
+type replacement and the Git marker limit. Current scanner ownership,
+admission policy and target composition are stable across both client roles.
+See the [scanner review](scanner-review.md) for the replay, limitations and
+input digests and the [map hashes](specgraph-pilot.md#validation-record).
+
+## [SpecGraph product workspace pilot](specgraph-pilot.md) — 2026-12-26
+
+Recovered at `800d6a139e96449611758bc0bcb8cdf6751a7377`.
+The 17 draft boundaries keep their SpecPM IDs and source authority. Read-only
+impact analysis follows capability providers. The startup disk refinement
+adds test anchors to the current traversal claim. Git visibility is a proposed
+measurement under the existing inventory, client and resource boundaries.
+Runtime ownership, profiles, effects and both Hypercode maps still describe
+the same system. Current and target map identities are recorded in the
+[pilot review](specgraph-pilot.md#validation-record).
+
 ## Startup disk directory aliases — 2026-12-26
 
 Base `2b48c8f142cddec3a2bae04d3916dc0e6b0f5224`. The user reported possible duplicate paths.

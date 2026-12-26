@@ -1,0 +1,44 @@
+id: BH-SPEC-0005
+title: Current artifact classification and filters
+kind: spec
+created_at: '2026-12-26T04:14:00Z'
+updated_at: '2026-12-26T04:14:00Z'
+status: outlined
+depends_on:
+- BH-SPEC-0014
+- BH-SPEC-0015
+refines: []
+allowed_paths:
+- specs/nodes/BH-SPEC-0005.yaml
+specification:
+  origin: specpm_projection
+  boundary: buildhunter.current.classification
+  source: specs/current-classification.spec.yaml
+  source_sha256: ea1a450095d85ea1eb12d1f9eaf1688673e25063cbbe6696bb2f507c518d3e9c
+  draft_version: 0.1.0-draft.5
+  scope_type: legacy
+  intent: Classify default CLI and GUI candidates through immutable versioned plugin catalogs while preserving
+    client profiles.
+  excludes:
+  - User plugin installation and a Swift authoring SDK.
+  - Identical CLI/GUI environment and kind behavior.
+  - Descriptor confinement or resource-budget acceptance for the compatibility client scan.
+  optional_providers: []
+  external_capabilities: []
+  missing_direct_support: []
+acceptance:
+- '[selection] MUST Default clients observe every candidate through scan_client, derive marker requests
+  from enabled bindings and classify via conservative name dispatch. Legacy fixed names/marker bits and
+  speculative prefetch are bypassed for this path; retained numeric APIs still have their original vocabulary.'
+- '[client_profiles] MUST CLI defaults exclude environments and retains nested rows; GUI includes environments
+  by default and accepts outer roots. CLI named-environment detection and GUI any-name pyvenv.cfg detection
+  are not interchangeable.'
+- '[taxonomy] MUST CLI bytecode/metadata kinds and tox/nox cache classification differ from GUI cache/testEnvironment
+  presentation. Versioned profile presentationKind preserves these differences; no harmonization is implied.'
+- '[filter_snapshot] MUST Capture GUI exclusion IDs once per scan; excluded recognized roots traverse
+  to allow nested eligible discoveries. Unknown valid stored IDs remain in preferences and the immutable
+  snapshot; classification ambiguity/unavailability is diagnostic rather than a silently selected target.'
+- '[catalog_lifetime] MUST Settings/list-filters consume validated plugin descriptors and stable target
+  IDs. Full digest identifies content independently of exclusions; each running scan owns a snapshot.
+  Legacy bh_search_filter_catalog_json supplies presentation ordering/matching hints only, not default
+  membership or classification.'

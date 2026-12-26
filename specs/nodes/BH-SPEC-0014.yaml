@@ -1,0 +1,68 @@
+id: BH-SPEC-0014
+title: Catalog client scanning and event ABI
+kind: spec
+created_at: '2026-12-26T04:14:00Z'
+updated_at: '2026-12-26T04:14:00Z'
+status: outlined
+depends_on:
+- BH-SPEC-0015
+- BH-SPEC-0004
+refines: []
+allowed_paths:
+- specs/nodes/BH-SPEC-0014.yaml
+specification:
+  origin: specpm_projection
+  boundary: buildhunter.catalog.scan
+  source: specs/catalog-client-scan.spec.yaml
+  source_sha256: 9ea5f417d3c0f20999ea839a8f8cb85b41595505c33324d6bce7be60a083e988
+  draft_version: 0.1.0-draft.7
+  scope_type: legacy
+  intent: Route immutable catalog decisions into measured findings and versioned client events without
+    a per-candidate Swift callback.
+  excludes:
+  - New descriptor guarantees, user plugin installation, Store delivery and whole-process budgets.
+  optional_providers: []
+  external_capabilities: []
+  missing_direct_support:
+  - size_observer
+acceptance:
+- '[dynamic_selection] MUST Observe every candidate without the legacy fixed name gate or speculative
+  root sizing. Derive rule marker requests from enabled catalog bindings and the conservative candidate
+  index. Keep CLI environment admission as an explicit host-profile obligation.'
+- '[compatible_profiles] MUST Preserve R2 CLI nested findings/environment pruning and GUI outer-root/environment
+  precedence. Prune .git only outside an artifact. The terminal-entry-file-or-symlink/2 profile recognizes
+  a final regular file or symlink marker without following its target, and retains selected-root parent
+  marker observations. This pathname API does not claim descriptor confinement; the opt-in scanner uses
+  a separate scoped backend.'
+- '[potential_symlinks] MUST For a visited symlink, consider targets with a necessary matching name or
+  a rule explicitly comparing node kind with symlink. Explicit kind comparisons use the actual entry kind;
+  otherwise the target type and own markers remain unavailable. Parent markers may be observed under the
+  selected profile. Report a single unambiguous possible target as a terminal symlink discovery with no
+  target I/O or size. Retain other unavailable facts and conflicts as diagnostics; never count unknown
+  size as zero or include it in measured totals.'
+- '[suffix_marker_acquisition] MUST In the existing pathname profile, inspect at most 4096 entries in
+  a suffix marker''s requested own or parent directory. Regular files and symlink entries with a nonempty
+  prefix and exact case-sensitive suffix count; errors, cancellation, or an exceeded limit yield unavailable
+  rather than false. Preserve selected-root parent lookup and do not claim descriptor confinement.'
+- '[relative_path_fact] MUST Supply node.relative_path only when enabled rules need it, relative to the
+  selected root, with slash-separated components and dot for the root. Reject out-of-scope, parent-component
+  and non-UTF-8 paths as unavailable; never expose an absolute path through this fact.'
+- '[identity] MUST Findings retain full target descriptors through shared immutable ownership; reports
+  retain profile, full digest and frozen exclusions. Numeric core labels remain transport placeholders
+  and must not replace plugin identity.'
+- '[diagnostics] MUST Use the shared per-scan DiagnosticRetention gate. Surface ambiguous and unavailable
+  classification as typed diagnostics and continue descendants unless cancelled or an explicit resource
+  quota is reached. Diagnostics make otherwise completed results incomplete; cancellation and failure
+  take precedence. Profile warning counters include diagnostics. Policy errors fail the scan and preserve
+  an explanatory diagnostic within its retention quota; quota exhaustion preserves a reserved resource-limit
+  warning. Target-map growth follows admitted findings.'
+- '[size_observer] MUST Only v2 with a non-null size observer also sends increasing absolute totals for
+  unfinished findings. The observation precedes completion and uses the discovery ID. Accept no obligation
+  to produce an intermediate value on a short scan.'
+- '[event_lifetime] MUST Emit metadata before scan events; deliver callbacks serially on the caller thread.
+  All event pointers are borrowed only until callback return. Consumers retain control/catalog/context
+  through return, after worker join. Preserve one completion per measured discovery; terminal symlink
+  event 9 has no completion. Finished is last; invalid arguments return 3 before events.'
+- '[path_transport] MUST Preserve raw Rust path bytes in event payloads; presentation strings are not
+  path capabilities. GUI action safety remains a separate consumer obligation and is not established by
+  this ABI.'
