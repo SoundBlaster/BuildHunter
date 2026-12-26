@@ -580,6 +580,60 @@ fn excluded_scan_location(path: &Path) -> Option<ExcludedScanLocation> {
     }
 }
 
+/// A startup-disk scan can reach a macOS firmlink through both its public
+/// name and its backing directory. Only suppress known pairs with matching
+/// filesystem identities. Explicit Data-volume scans keep their own spelling.
+#[cfg(target_os = "macos")]
+fn is_data_volume_alias(root: &Path, path: &Path, probes: &Probes<'_>) -> bool {
+    use std::os::unix::fs::MetadataExt;
+
+    if root != Path::new("/") || probes.access.is_some() {
+        return false;
+    }
+    let Ok(relative) = path.strip_prefix("/System/Volumes/Data") else {
+        return false;
+    };
+    // Known same-spelling mappings from macOS /usr/share/firmlinks.
+    // Keep unique Data content, including intermediate System and usr folders.
+    let Some(name) = relative.to_str() else {
+        return false;
+    };
+    if !matches!(
+        name,
+        "AppleInternal"
+            | "Applications"
+            | "Library"
+            | "Users"
+            | "Volumes"
+            | "cores"
+            | "opt"
+            | "pkg"
+            | "private"
+            | "usr/local"
+            | "usr/libexec/cups"
+            | "usr/share/snmp"
+            | "System/Library/Caches"
+            | "System/Library/Assets"
+            | "System/Library/AssetsV2"
+            | "System/Library/PreinstalledAssets"
+            | "System/Library/PreinstalledAssetsV2"
+            | "System/Library/CoreServices/CoreTypes.bundle/Contents/Library"
+            | "System/Library/Speech"
+    ) {
+        return false;
+    }
+    let Ok(backing) = probes.symlink_metadata(path) else {
+        return false;
+    };
+    let Ok(public) = probes.symlink_metadata(&root.join(relative)) else {
+        return false;
+    };
+    backing.is_dir()
+        && public.is_dir()
+        && backing.dev() == public.dev()
+        && backing.ino() == public.ino()
+}
+
 fn scan_skip_reason(path: &Path) -> Option<String> {
     #[cfg(target_os = "macos")]
     {
@@ -1124,7 +1178,7 @@ where
         branch: &ArtifactBranch,
         index: usize,
         path: &Path,
-        _: hunter_fs_core::EntryType,
+        _entry_type: hunter_fs_core::EntryType,
     ) -> ChildDecision {
         if index.is_multiple_of(32) {
             self.emit_updates();
@@ -1134,6 +1188,10 @@ where
         }
         if let Some(reason) = scan_skip_reason(path) {
             self.warn(path, reason, &branch.chain);
+            return ChildDecision::Skip;
+        }
+        #[cfg(target_os = "macos")]
+        if _entry_type.is_dir() && is_data_volume_alias(self.root, path, self.probes) {
             return ChildDecision::Skip;
         }
         ChildDecision::Visit
@@ -3386,6 +3444,72 @@ mod tests {
         ] {
             assert_eq!(excluded_scan_location(Path::new(local)), None, "{local}");
         }
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn only_root_scan_prunes_verified_public_data_aliases() {
+        use std::os::unix::fs::MetadataExt;
+        let probes = Probes::default();
+        let backing = Path::new("/System/Volumes/Data/Users");
+        for root in [
+            "/Users",
+            "/System",
+            "/System/Volumes/Data",
+            "/System/Volumes/Data/Users",
+        ] {
+            assert!(!is_data_volume_alias(Path::new(root), backing, &probes));
+        }
+        for unique in [
+            "/Users",
+            "/System/Volumes/Data",
+            "/System/Volumes/Data/System",
+            "/System/Volumes/Data/Users-backup",
+            "/System/Volumes/Data/usr/local-backup",
+        ] {
+            assert!(!is_data_volume_alias(
+                Path::new("/"),
+                Path::new(unique),
+                &probes
+            ));
+        }
+        assert_eq!(probes.counts().metadata, 0);
+        // CI hosts can have a different volume layout or a restricted sandbox.
+        let public = fs::symlink_metadata("/Users");
+        let data = fs::symlink_metadata(backing);
+        let alias = matches!((public, data), (Ok(a), Ok(b)) if a.is_dir() && b.is_dir()
+            && a.dev() == b.dev() && a.ino() == b.ino());
+        assert_eq!(
+            is_data_volume_alias(Path::new("/"), backing, &probes),
+            alias
+        );
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn root_observer_receives_public_users_once_on_a_split_startup_disk() {
+        let public = Path::new("/Users");
+        let backing = Path::new("/System/Volumes/Data/Users");
+        if !is_data_volume_alias(Path::new("/"), backing, &Probes::default()) {
+            return;
+        }
+        let mut seen = Vec::new();
+        // Only enumerate the two routes to the Users directory. Never enter it.
+        scan_with_candidate_observer(
+            Path::new("/"),
+            ScanOptions::default(),
+            &ScanControl::new(),
+            |path, _, _| {
+                if path == public || path == backing {
+                    seen.push(path.to_owned());
+                } else if backing.starts_with(path) {
+                    return CandidateAction::Traverse;
+                }
+                CandidateAction::Prune
+            },
+            |_| {},
+        );
+        assert_eq!(seen, [public]);
     }
 
     #[cfg(target_os = "macos")]

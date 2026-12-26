@@ -77,7 +77,7 @@ TerminalPublication:
   implementation: "final status/profiles and Finished after join; admission failure early path"
   folded_into: "buildhunter.current.scan"
 Traversal:
-  implementation: "ArtifactHandler skips managed cloud/DeviceFS children before routing; Hunter ScanEngine owns serial branch/task mechanics"
+  implementation: "ArtifactHandler skips managed cloud/DeviceFS children and verified startup-disk Data aliases before routing; Hunter ScanEngine owns serial branch/task mechanics"
   folded_into: "buildhunter.current.scan"
 Measurement:
   implementation: "worker measure_with + ScanEngine deferred/immediate selected resolution; ArtifactHandler owns aggregation"

@@ -1,5 +1,47 @@
 # BuildHunter — architecture and specification progress
 
+## Startup disk directory aliases — 2026-12-26
+
+Base `2b48c8f142cddec3a2bae04d3916dc0e6b0f5224`. The user reported possible duplicate paths.
+A local macOS candidate observer rooted at / admitted only the ancestors
+of a single Cargo.toml through Users and System/Volumes/Data/Users. Both
+discoveries shared a device and inode and had distinct relative paths.
+The same probe after child admission filtering returned one public finding.
+Explicit Data and project scans each returned one finding. The report of
+a difference consisting only of a leading slash is still unconfirmed.
+
+SharedRuntime/Scanner/Traversal owns this host policy for CLI and GUI.
+The draft buildhunter.current.scan/startup_disk_aliases claim and current
+HCS binding describe the change. Managed location admission takes precedence.
+Root admission, scoped access and Git nesting keep their existing contracts.
+The HC structure still has the same owners and consumers. The check assumes a
+live filesystem and preserves both routes on missing metadata. A later mount
+change or a custom policy that prunes the public path may affect coverage.
+
+Local macOS verification passed 123 all-feature library tests including
+the split-volume observer and explicit-root checks, Clippy with warnings
+denied, current HC parsing and both client contexts, and SpecPM validation
+with four existing warnings and zero errors. The probe used a restricted
+traversal and the local Rust library. The user's working Mac was unavailable.
+
+A follow-up addresses the CI Clippy diagnostic in ResourceHistory.
+Filtering zero elapsed time before computing the mean preserves the CPU
+profile semantics for CLI and GUI. No profile format or HC role changed.
+The local all-target all-feature Clippy invocation and 123 Rust tests passed.
+On a live home scan the GUI catalog emitted 1,923 results and the Git
+bridge emitted 65,068. Neither contained a leading slash or a repeated
+path after stripping leading slashes. Both runs returned incomplete status.
+
+SHA-256 for this revision
+
+- `src/resources.rs` `1336467ce962e74ae22eb57a426e64cf5cf4252a583e6d6c96191817257a9884`
+
+- `src/lib.rs` `49f0bcfb7adfbe6b2f21172ced0069713264d53f0c53aef6bc7f26c17d04e8f5`
+- `specs/current-scan.spec.yaml` `abed08f2b2e2936c0a926f736783581785b41cddcd979df305c3787915994707`
+- `specs/hypercode/current.hc` `f4bf0580c5bd7c04acada5313084e87ded9fb5d443be77afff0174eedc06c59e`
+- `specs/hypercode/current.hcs` `5a18b5978d57ad4e50447c923411ce875d8dad2184057c3b37552aad52244edf`
+- `docs/live-tree-scanning.md` `72ff9e2ca7e9d5d378a5173a13699a70a5466413c3bae83893e18dc888786577`
+
 ## Compact report presentation — 2026-12-21
 
 Base `673cf769338c3fec9081c41e1ab351ee3c6867c1`. The user asked to reduce
