@@ -1,0 +1,21 @@
+artifact_kind: specgraph_project_config
+schema_version: 1
+project_id: buildhunter
+display_name: BuildHunter
+governance_profile: product_workspace
+engine:
+  version_policy: pinned
+  mutation_policy: locked
+  allowed_core_updates: package_upgrade_only
+workspace:
+  specs_root: specs/
+  proposals_root: docs/proposals/
+  runs_root: runs/
+  publish_root: projects/buildhunter/
+supervisor:
+  allow_project_spec_refinement: true
+  allow_project_proposals: true
+  allow_project_retrospectives: true
+  allow_core_policy_mutation: false
+  allow_core_tooling_mutation: false
+  allow_self_evolution_proposals: false

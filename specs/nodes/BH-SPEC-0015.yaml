@@ -1,0 +1,43 @@
+id: BH-SPEC-0015
+title: Versioned client catalog snapshot
+kind: spec
+created_at: '2026-12-26T04:14:00Z'
+updated_at: '2026-12-26T04:14:00Z'
+status: outlined
+depends_on:
+- BH-SPEC-0016
+refines: []
+allowed_paths:
+- specs/nodes/BH-SPEC-0015.yaml
+specification:
+  origin: specpm_projection
+  boundary: buildhunter.catalog.snapshot
+  source: specs/catalog-snapshot.spec.yaml
+  source_sha256: 6220b28d57dcb519fc3c56041dceceef68c3baac59bc8d64509e70b0e3855df5
+  draft_version: 0.1.0-draft.4
+  scope_type: legacy
+  intent: Give CLI and the application one immutable catalog identity, target metadata and exclusion snapshot.
+  excludes:
+  - User-file persistence/editor UX, filesystem acquisition, Store composition and performance acceptance.
+  optional_providers: []
+  external_capabilities: []
+  missing_direct_support: []
+acceptance:
+- '[immutable_identity] MUST Retain the full validated catalog digest independently of exclusions; preserve
+  disabled descriptors and unknown valid exclusion IDs. Metadata identifies the client profile explicitly.'
+- '[profiles] MUST Supply all 13 stable basic target IDs through public plugin documents. Keep CLI and
+  GUI classification differences explicit; environment and nested admission remain host responsibilities.
+  GUI environment precedence survives excluding that target.'
+- '[ffi_ownership] MUST Copy and validate exclusion bytes before returning a handle. Reject invalid profiles,
+  malformed JSON, inputs above 64 KiB or more than 2048 IDs. Metadata borrows storage until destruction;
+  consumers retain the handle through all scans/readers and destroy exactly once after they finish.'
+- '[offline_delivery] MUST Resolve the exact Hunter/Rifle revisions with one verified core; preserve fresh-cache
+  locked offline CLI build/install through Cargo source replacement and unmodified vendored dependency
+  sources.'
+- '[external_admission] MUST Preserve trusted built-in origin and admit user documents only as External.
+  Reject malformed, incompatible, oversized, reserved-namespace or conflicting packages without returning
+  a partial handle. Limit to 61 user documents at 1 MiB each and the effective catalog''s 16 MiB byte
+  budget. The synchronous optional error callback borrows UTF-8 JSON for the call only; catch Rust preparation
+  unwinding and return null on failure. Every composed snapshot, including basic CLI profiles, retains
+  actual catalog package IDs/versions and the validated full-catalog digest. Source buffers may be released
+  after construction.'

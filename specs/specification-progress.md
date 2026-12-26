@@ -1,5 +1,16 @@
 # BuildHunter — architecture and specification progress
 
+## [SpecGraph product workspace pilot](specgraph-pilot.md) — 2026-12-26
+
+Recovered at `800d6a139e96449611758bc0bcb8cdf6751a7377`.
+The 17 draft boundaries keep their SpecPM IDs and source authority. Read-only
+impact analysis follows capability providers. The startup disk refinement
+adds test anchors to the current traversal claim. Git visibility is a proposed
+measurement under the existing inventory, client and resource boundaries.
+Runtime ownership, profiles, effects and both Hypercode maps still describe
+the same system. Current and target map identities are recorded in the
+[pilot review](specgraph-pilot.md#validation-record).
+
 ## MCP Swift SDK 1.0.0 through Screener — 2026-12-27
 
 Base `800d6a139e96449611758bc0bcb8cdf6751a7377`. [Screener #25](https://github.com/SoundBlaster/Screener/pull/25)

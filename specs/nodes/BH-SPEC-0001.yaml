@@ -1,0 +1,47 @@
+id: BH-SPEC-0001
+title: Stack-aware CI planning and batch evidence gate
+kind: spec
+created_at: '2026-12-26T04:14:00Z'
+updated_at: '2026-12-26T04:14:00Z'
+status: outlined
+depends_on: []
+refines: []
+allowed_paths:
+- specs/nodes/BH-SPEC-0001.yaml
+specification:
+  origin: specpm_projection
+  boundary: buildhunter.delivery.ci
+  source: specs/ci-validation.spec.yaml
+  source_sha256: 1d8cd12ecb0c61ed09ac5a2c474761d3bd9a1b0bad6665b285b26eb029f9a12b
+  draft_version: 0.1.0-draft.2
+  scope_type: legacy
+  intent: Reduce repeated macOS validation while binding merge evidence to current batch sources and base.
+  excludes:
+  - Runtime scanning, branch-rules deployment before merge, deliberate maintainer prefix bypass, external
+    merge-bot authorization and guaranteed API/event atomicity.
+  optional_providers: []
+  external_capabilities:
+  - id: platform.github.actions
+    optional: false
+    summary: Native stack metadata, Actions runs/jobs/artifacts, GraphQL reviews, statuses and protected-branch
+      enforcement.
+  missing_direct_support: []
+acceptance:
+- '[rollout] MUST Default-off mode retains applicable full macOS validation. Activate only after the workflow
+  exists on main, a producer-bound strict required gate is installed, and a native canary establishes
+  hosted behavior. No repository settings are changed by this source slice.'
+- '[scheduling] MUST In optimized mode run applicable cheap checks on each layer and macOS checks only
+  on a ready combined tip. Ordinary ready PRs retain macOS validation. Reject stale workflow head/base,
+  unregistered dependent branches and unverified/non-linear native stacks. Classify the cumulative trunk
+  diff, including old rename paths; uncertain/truncated diffs are heavy.'
+- '[evidence] MUST Require current source/base/budget identity, latest matching pull_request workflow
+  runs, actual successful applicable jobs and exact bounded nonexpired plan receipts. A skipped job is
+  not test evidence. Lower cheap results may remain valid when upper/draft state changes; a new tip needs
+  its own macOS evidence. Preserve native review/ruleset requirements.'
+- '[trust] MUST Privileged publisher executes default-branch code only, never PR code or artifact payloads.
+  Parse bounded JSON without extraction, strip auth on cross-host redirects, and leave uncertain/failed/stale
+  evidence pending. Refresh observed head statuses before verification.'
+- '[merge_scope] MUST Verify current paginated review threads and reject prefix selection in CLI preflight.
+  Commit-status evidence alone cannot prevent an intentional maintainer prefix merge; operators must select
+  the complete tested tip. Hard target restriction requires separate bot authorization. API/event races
+  remain; recheck immediately before merge and use strict up-to-date rules.'

@@ -1,0 +1,76 @@
+id: BH-SPEC-0006
+title: Rust/Swift scan session bridge
+kind: spec
+created_at: '2026-12-26T04:14:00Z'
+updated_at: '2026-12-26T04:14:00Z'
+status: outlined
+depends_on:
+- BH-SPEC-0008
+- BH-SPEC-0014
+- BH-SPEC-0004
+- BH-SPEC-0005
+refines: []
+allowed_paths:
+- specs/nodes/BH-SPEC-0006.yaml
+specification:
+  origin: specpm_projection
+  boundary: buildhunter.current.bridge
+  source: specs/current-bridge.spec.yaml
+  source_sha256: 63f7df72b0a8751ffa96eafe48330079254ad2aa50f8985a0fa7e96a89e8c07b
+  draft_version: 0.1.0-draft.8
+  scope_type: legacy
+  intent: Carry borrowed Rust scan events into a cancellable Swift stream while owning control handles,
+    settings and target access.
+  excludes:
+  - Lossless GUI identity for arbitrary non-UTF-8 paths.
+  - A stable future Hunter or Rifle C ABI.
+  - Proof that all UI consumers release historical projections.
+  optional_providers: []
+  external_capabilities: []
+  missing_direct_support:
+  - catalog_progress
+acceptance:
+- '[catalog_progress] MUST The window passes the same synchronous size observer to bh_scan_catalog_v2
+  as for Git scans. Copy at most 256 absolute totals per batch before returning. Scope updates to the
+  captured generation. Keep catalog event version 1, the frozen target snapshot, and the original final-only
+  v1 entrypoint.'
+- '[git_transport] MUST For Git mode call bh_scan_git_v2 with the standard control lifetime and without
+  importing templates. Copy the borrowed kind from discovery message and the enclosing finding ID from
+  parent_id before returning. Zero indicates no parent. Stream ordinary progress, warning, size and terminal
+  events through the same channel. Select depth-first or hybrid dispatch independently from the optional
+  size callback. Copy each borrowed batch of up to 256 absolute byte counts into one generation-tagged
+  event before returning. A null observer requests final sizes only. Keep bh_scan_git_v1 on depth-first
+  dispatch with the original event set. The catalog and rule-profile events belong to artifact mode.'
+- '[payload_ownership] MUST Copy borrowed path, message, profile and optional resource-budget metadata
+  and event-8 rule aggregates before returning from C callbacks. Decode profile metadata only within its
+  length bound; optional rule profiles are bounded to 16 MiB and 8192 rows, match the captured catalog
+  and are copied before callback return; absent metadata retains numeric-ABI compatibility and malformed
+  metadata emits a warning. Keep control and retained context alive until the Rust call returns; destroy
+  control exactly through RustScanJob.finish. Existing GUI completion bytes clamp UInt64 to Int64; event
+  9 creates a terminal unmeasured symlink row without fabricating a completion or size. IDs use a generation-scoped
+  low-48-bit UUID mapping, not a universal filesystem identity.'
+- '[backpressure] MUST Hold at most 4096 undelivered payloads in ScanEventChannel ring slots; next releases
+  consumed slots. close discards queued events and wakes blocked producer; finish drains queued events.'
+- '[cancellation] MUST Cancel the Rust control and close the stream channel without synchronously waiting
+  for scan completion on MainActor. Blocking OS reads may still delay the worker return. Explicit Stop
+  additionally returns an independent stream with at most one owned catalog/rule-profile snapshot, published
+  after the Rust call returns even when the ordinary queue is closed. Keep a completed job discoverable
+  until its event stream closes so Stop can race with buffered terminal delivery. Discarded/replaced streams
+  release their source registration; the worker retains its own control/context lifetime.'
+- '[access_lifetime] MUST Start security-scoped target access before detached scanning and stop a successfully
+  acquired scope after the Rust call returns, not immediately when cancellation is requested.'
+- '[policy_table] MUST Default GUI captures exclusions and template registrations, reloads enabled files
+  off MainActor and retains one admitted GUI catalog handle through scan return. Invalid registry/files/catalog
+  fail preparation with a warning directing the user to Settings; no built-in-only or previous-catalog
+  fallback is allowed. Metadata with package versions precedes findings; discovery resolves only known
+  target IDs and copies catalog identity. Typed diagnostics survive transport. No per-candidate Swift
+  callback or finite table is used by default; legacy APIs remain available.'
+- '[invalid_utf8] MUST Rust retains raw path bytes; Swift decodes displayed paths lossily and emits bridge
+  warnings that make a completed result incomplete. Disable Finder/Copy Path actions for the first lossy
+  component and descendants; safe ancestors remain usable. Warning text remains copyable. A lossy selected
+  root disables every path action. Raw root bytes are copied from filesystem representation before scanning;
+  display Strings never authorize reconstruction of lossy paths.'
+- '[warning_locations] MUST Copy a non-empty exact UTF-8 relative path separately from warning or diagnostic
+  display text before the C callback returns. A lossy selected root, invalid UTF-8 or absent path yields
+  no warning action path. General bridge/terminal messages have no inferred location. The Swift-only optional
+  location does not change the Rust C event ABI or exported diagnostic/message schemas.'

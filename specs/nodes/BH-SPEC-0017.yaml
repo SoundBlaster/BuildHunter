@@ -1,0 +1,81 @@
+id: BH-SPEC-0017
+title: Opt-in catalog-driven scanner integration
+kind: spec
+created_at: '2026-12-26T04:14:00Z'
+updated_at: '2026-12-26T04:14:00Z'
+status: outlined
+depends_on:
+- BH-SPEC-0004
+- BH-SPEC-0016
+refines: []
+allowed_paths:
+- specs/nodes/BH-SPEC-0017.yaml
+specification:
+  origin: specpm_projection
+  boundary: buildhunter.plugin.scanner
+  source: specs/plugin-scanner.spec.yaml
+  source_sha256: 76bf664305fdb2e3e26251c83c9fc56666d13027178306d2957c402c7b7c1c89
+  draft_version: 0.1.0-draft.6
+  scope_type: legacy
+  intent: Acquire scoped plugin marker facts and route supplied catalog decisions into measured artifacts
+    with live metadata and diagnostics.
+  excludes:
+  - Default CLI/GUI/FFI policy migration, complete baseline plugin parity, Windows marker backend, Store
+    delivery and whole-engine safety/resource acceptance.
+  - Atomic filesystem snapshots, stable cross-pass entry identity, exact/global RSS ceilings and throughput
+    claims.
+  optional_providers: []
+  external_capabilities:
+  - id: hunter.fs.scoped_metadata
+    optional: false
+    summary: Pinned upstream Unix metadata primitive; host retains materialization policy and maps outcomes
+      to plugin facts.
+  - id: hunter.fs.scoped_filesystem
+    optional: false
+    summary: Shared selected-root anchor, no-follow listings and prepared metadata; host retains per-thread
+      guards and translates partial/error semantics.
+  missing_direct_support: []
+acceptance:
+- '[traversal_scope] MUST On macOS/Linux select one ScopedFilesystem for root admission, listings, worker
+  sizing and coordinator fallback. Marker scopes clone the same root anchor. Refuse intermediate symlinks,
+  inspect final metadata no-follow, retain one opened directory through a prepared pass and never retry
+  scoped failures through paths or pathname bulk metadata. A measured file changed to a link/directory
+  contributes no bytes and produces a change notice. Independent passes remain live observations.'
+- '[candidate_gate] MUST Observe every visited node independent of built-in names and marker bits; .git
+  remains host-pruned. Preserve exact node kinds and lossless paths; invalid UTF-8 names stay unavailable.
+  Supply node.relative_path only when active rules request it, scoped lexically to the selected root;
+  invalid UTF-8 or out-of-scope paths stay unavailable.'
+- '[marker_scope] MUST On supported Unix backends, anchor marker metadata to the selected root descriptor,
+  open intermediate components without following links, and inspect final entries without following links
+  or reading contents. Root parent is out_of_scope; regular files and symlink entries count as markers.'
+- '[effective_acquisition] MUST Request only active deduplicated bindings. Unknown placeholders may eliminate
+  I/O only when pure evaluation has no unknown targets; final decisions must use actual observations when
+  required. Disabled-only bindings cause no observations.'
+- '[suffix_marker_acquisition] MUST Enumerate a suffix marker''s requested directory through the same
+  scoped no-follow backend. Count regular files or symlink entries whose name has a nonempty prefix and
+  the exact case-sensitive suffix. Inspect at most 4096 entries per probe; cancellation, listing errors
+  and an exceeded limit are unavailable rather than false. Do not enumerate a selected root''s parent.'
+- '[routing] MUST Found carries full target metadata and creates one artifact. A single named potential
+  symlink match is reported as an unmeasured terminal finding without inspecting its target. Ambiguous,
+  Indeterminate, NoMatch and exclusions do not prune descendants. Typed policy diagnostics remain distinct
+  from traversal I/O warnings and are delivered during candidate processing without waiting for a core
+  event; observers may cancel before descendants are processed.'
+- '[resource_retention] MUST Apply the same ScanControl finding/listing/queue/warning quotas as default
+  clients. Gate typed diagnostics through one per-scan DiagnosticRetention before retained clone or observer
+  publication; diagnostic count/weight exhaustion requests an explicit Incomplete stop with a reserved
+  resource warning. Share each immutable TargetDescriptor through Arc between event and report artifacts,
+  including after the input catalog drops. This changes the experimental Rust target field from an owned
+  descriptor to Arc; catalog size and active classification allocations remain outside report payload
+  estimates. Diagnostic-only scans without quota exhaustion retain their existing Completed semantics.'
+- '[lifecycle] MUST Retain catalog digest and exclusions in the report; keep immutable catalog/control/access
+  alive until scoped workers finish; preserve inherited size/cancellation/partial events and guard restoration.
+  Cancellation request alone does not prove completion.'
+- '[compatibility] MUST Keep this package outside root CLI Cargo resolution and retain its strict acquisition
+  API separately from the default clients compatibility profile and legacy numeric FFI. Unsupported acquisition
+  backends fail closed before callbacks. Directory-root replacement stays on the pinned original root;
+  display paths are not durable action handles and no atomic or cross-pass identity guarantee is inferred.'
+- '[dependency_identity] MUST In this repository''s independent scanner workspace, pin the Hunter facade
+  to the same upstream revision as vendor provenance and patch its transitive core to the application''s
+  verified vendored source. Locked active graphs contain one core; policy-only and default CLI graphs
+  remain separate. Rifle stays exactly pinned. The workspace root owns Cargo patches; downstream consumer
+  workspaces must supply their own resolution policy, so no global single-core guarantee is made.'

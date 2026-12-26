@@ -1,0 +1,31 @@
+id: BH-SPEC-0002
+title: Static website deployment
+kind: spec
+created_at: '2026-12-26T04:14:00Z'
+updated_at: '2026-12-26T04:14:00Z'
+status: outlined
+depends_on: []
+refines: []
+allowed_paths:
+- specs/nodes/BH-SPEC-0002.yaml
+specification:
+  origin: specpm_projection
+  boundary: buildhunter.delivery.website
+  source: specs/website-delivery.spec.yaml
+  source_sha256: 8c44ec912ad80c4d77b579f6b47683b9da7819b6477c118c443af1cfdb2a0f0a
+  draft_version: 0.1.0-draft.1
+  scope_type: legacy
+  intent: Publish the BuildHunter product, support and privacy pages to the designated website directory.
+  excludes:
+  - App Store submission
+  - application runtime
+  - DNS and hosting administration
+  - publication approval
+  optional_providers: []
+  external_capabilities: []
+  missing_direct_support: []
+acceptance:
+- '[destination] MUST Use the existing fixed BuildHunter hosting directory and verify TLS certificates
+  and hostnames.'
+- '[publication] MUST Upload without remote deletion and verify public page availability and each published
+  file hash.'

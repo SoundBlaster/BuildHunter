@@ -1,0 +1,43 @@
+id: BH-SPEC-0011
+title: Rifle target boundary
+kind: spec
+created_at: '2026-12-26T04:14:00Z'
+updated_at: '2026-12-26T04:14:00Z'
+status: outlined
+depends_on: []
+refines: []
+allowed_paths:
+- specs/nodes/BH-SPEC-0011.yaml
+specification:
+  origin: specpm_projection
+  boundary: rifle.design.rules
+  source: specs/rifle-design.spec.yaml
+  source_sha256: 5aa16d47d55fa9329a6e00ec3286cae99d3178b2a802c8800c39fa27bcdacae7
+  draft_version: 0.1.0-draft.3
+  scope_type: target
+  intent: Validate and evaluate abstract declarative rules over supplied facts, independently of filesystem
+    traversal or artifact taxonomy.
+  excludes:
+  - Filesystem I/O, Hunter imports, artifact vocabulary, arbitrary executable hooks/JIT, UI and Store
+    access control.
+  optional_providers: []
+  external_capabilities: []
+  missing_direct_support: []
+acceptance:
+- '[pure_evaluation] MUST Rifle MUST NOT read paths, invoke commands, fetch facts or import Hunter/BuildHunter.
+  Missing facts and unsupported predicates need explicit diagnostics/outcomes rather than hidden I/O.'
+- '[bounded_plan] MUST Validate versions, unique IDs, conflicts and complexity limits before evaluation.
+  Exact-name acceleration is optional generic planning, not a promise of constant time for arbitrary rules.'
+- '[swift_authoring] MUST Swift DSL constructs portable IR offline/build-time. Installed apps execute
+  the Rust evaluator without a Swift compiler, per-node Swift callback, JIT or serialized arbitrary closure.'
+- '[reproducibility] MUST Compile an immutable plan with canonical digest; facts/settings versions must
+  match its declared vocabulary. Unknown fields/versions and conflict ordering are schema review decisions,
+  not silent defaults.'
+- '[domain_ownership] MUST Rule names and result payloads can be product data, but meanings such as Rust
+  target, artifact ancestor policy and cache category are owned by BuildHunter, not Rifle.'
+- '[predicate_semantics] MUST The proposed v1 language has typed eq/in/suffix/all/any/not with true/false/unknown
+  results. Unavailable facts are not false; missing requested facts are adapter errors. No arbitrary expression
+  execution.'
+- '[wire_validation] MUST Validate the abstract program independently of BuildHunter bindings. Reject
+  unknown format/fields, invalid references, duplicate IDs, type errors and complexity excess before evaluation.
+  JSON Schema alone does not prove semantic validity.'

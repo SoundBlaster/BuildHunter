@@ -1,0 +1,102 @@
+id: BH-SPEC-0007
+title: Current client assembly
+kind: spec
+created_at: '2026-12-26T04:14:00Z'
+updated_at: '2026-12-26T04:14:00Z'
+status: outlined
+depends_on:
+- BH-SPEC-0004
+- BH-SPEC-0005
+refines: []
+allowed_paths:
+- specs/nodes/BH-SPEC-0007.yaml
+specification:
+  origin: specpm_projection
+  boundary: buildhunter.current.application
+  source: specs/current-application.spec.yaml
+  source_sha256: b75af82282e5f7ae21803cc44f4d23a9e06e94c7640f8ce2f4a3ea045c0a37d1
+  draft_version: 0.1.0-draft.11
+  scope_type: legacy
+  intent: Assemble CLI reports and independent macOS scan windows from scanner events with explicit user
+    actions and profile differences.
+  excludes:
+  - Full Charts geometry/animation conformance.
+  - Store publishing, licensing enforcement or commercial plugins.
+  - Automatic GUI target restoration, index, LLM or background maintenance.
+  optional_providers:
+  - BH-SPEC-0008
+  - BH-SPEC-0006
+  external_capabilities: []
+  missing_direct_support:
+  - artifact_progress
+acceptance:
+- '[artifact_progress] MUST Ordinary artifact scans use depth-first scheduling with progressive sizes.
+  Accept only increasing absolute totals on open measuring rows of this generation. Use the same provisional
+  display, sorting, diagram and partial Stop handling as Git scans. Never assign a measured size to an
+  unmeasured symlink.'
+- '[git_storage_mode] MUST Default to build artifacts. The window Git selector rescans an existing folder
+  when idle. Git scans are free in both editions and do not require catalog entitlement or delivery. CLI
+  --git uses the same inventory and sandbox folder grants. Display inclusive sizes in an expandable table
+  and an optional flat repository list. Count each physical subtree once in ancestor totals in the diagram
+  and in report totals. The window defaults to hybrid dispatch and progressive publication. Accept increasing
+  positive snapshots only for active Git rows of the current generation. Show a lower bound while measuring
+  and sort on that bound. Completion replaces the snapshot. Stop preserves the last observed bytes as
+  partial. The CLI uses hybrid dispatch and emits final results without interim size messages. Full Git
+  JSON exports use schema 4, scan_mode git and nested flags. CSV exposes Nested. Filtering the table does
+  not change exported scope or sizes. Do not infer safe deletion.'
+- '[live_metric_rendering] MUST Update live timer and metric labels immediately without continuous numericText
+  interpolation. Preserve monospaced digits, stable columns, unit labels and accessibility values. The
+  profile panel uses the first and last retained absolute elapsed seconds for all four plots when at least
+  two timestamps are available. Use a nondegenerate scale during startup and reset. Replace the plotted
+  lines and fill together without interpolating successive windows. Eviction leaves whole-scan statistics
+  unchanged. Sparkline and sunburst animations remain independent. Local macOS font-cache A/B evidence
+  covers the label workaround only.'
+- '[resource_disclosure] MUST Preserve optional scan budget/high-water/profile-loss metadata in CLI JSON/profile
+  output and GUI JSON exports. Producer loss is separate from rolling history eviction; GUI resource series
+  have gaps and omit missing RAM intervals from integration. Reports and table/diagram/export projections
+  retain bounded admitted source sets per scan, not a process-global memory guarantee. Independent windows
+  and still-stopping generations may overlap.'
+- '[generation] MUST Replacing/rescanning/stopping invalidates prior events by generation; only current
+  scanning generation mutates rows. Terminal reduction preserves stopped/partial or incomplete semantics.
+  Stop may later attach one owned catalog/rule-profile snapshot only to the same stopped report, matching
+  its stopped generation, report ID and catalog/exclusions. This exception never admits ordinary artifact,
+  size or warning events and cannot mutate a replacement/rescan report.'
+- '[shared_report] MUST Diagram and warning windows resolve the same scan model via ScanWindowStore and
+  never initiate another scan; closing the main scan window stops its scan.'
+- '[effects_scope] MUST Built-in scanning, Finder handoff and path copying do not mutate the scanned filesystem
+  tree. Rule profile windows hold finished value snapshots, never start scans and do not share mutable
+  counters. Settings write UserDefaults and copying changes the clipboard. User-requested report exports
+  and CLI --profile/--profile-rules write an explicitly selected output, which may be inside the scanned
+  tree; explicit template Save/Save As/Export also writes a user-selected JSON file. These are exceptions
+  to scan read-only behavior and do not authorize cleanup or executable plugins.'
+- '[finder_handoff] MUST NSWorkspace.activateFileViewerSelecting requests Finder selection; the .opened
+  outcome describes a handoff request, not observed Finder completion. An existing or dangling symbolic
+  link is selected by its own path without resolving its target. Fallback stays within the specified accessRoot
+  check.'
+- '[warning_actions] MUST Warning table cells and row backgrounds offer Copy for the context selection
+  and Open in Finder for one warning with an exact event-provided relative path under the current real
+  target. Right-clicking an unselected cell targets that row; clicking a selected cell retains multi-row
+  Copy in report order. Never derive a path by parsing warning text. Reject absolute, parent-traversal,
+  embedded-NUL and unsafe lossy-prefix paths. Mocks and locationless/general warnings have no Finder action.
+  Deduplicated display messages with conflicting or missing origins permanently lose their action until
+  report reset. Rescan clears locations and selection; menu callbacks from another report do nothing.
+  Finder handling retains its existing bounded parent fallback and notice. Copy text, keyboard Copy and
+  export strings remain intact.'
+- '[view_projection] MUST Sorting is a presentation projection; the table projects the source row buffer
+  through sorted indices and the native data source uses stable, indexed row objects. The diagram keeps
+  normalized path identities, aggregate sizes and counts, compact language membership and immutable display
+  details. A refreshed snapshot preserves older snapshot values. Exact report metadata and inclusive Git
+  sizing remain the source model''s responsibility.'
+- '[cli_profile] MUST CLI JSON formats paths lossily and lists nested findings while summing only outer
+  roots; language/exclusion/environment options and process exit codes belong to this adapter, not generic
+  traversal. Artifact JSON schema 3 retains catalog metadata and adds symlink entry type, null unmeasured
+  bytes and an unmeasured-link count; GUI exports freeze the same identity with the selected report. Legacy/mock
+  artifact exports without metadata or links retain schema 1.'
+- '[sandboxed_cli_access] MUST The macOS app executable validates CLI arguments in the shared Rust parser
+  before requesting access, then dispatches --cli after acquiring security-scoped access for the requested
+  root. Scan and profile paths must be absolute because the sandboxed launcher changes the working directory.
+  It may reuse a persisted bookmark covering the root or request a directory through the system panel.
+  Scan-only grants are read-only; profile output folders require writable grants. Keep scopes active until
+  the CLI returns, and fail without scanning when access is cancelled or a selected folder does not cover
+  the request. Invalid filter arguments, help and non-scanning commands require no access prompt. This
+  scope does not grant access to other protected resources and does not establish App Store acceptance.'
