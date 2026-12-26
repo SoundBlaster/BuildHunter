@@ -2,10 +2,10 @@ id: BH-SPEC-0180
 title: Preserve one public route to a verified startup disk directory
 kind: spec
 created_at: '2026-12-26T04:14:00Z'
-updated_at: '2026-12-26T04:14:00Z'
+updated_at: '2026-12-26T04:30:00Z'
 status: outlined
 refines:
-- BH-SPEC-0004
+- BH-SPEC-0202
 depends_on: []
 allowed_paths:
 - specs/nodes/BH-SPEC-0180.yaml

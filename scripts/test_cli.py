@@ -150,6 +150,17 @@ class CLIIntegrationTests(unittest.TestCase):
                                                     if not r["nested"] and r["bytes"] is not None))
         return report
 
+    def test_gitfile_limit_counts_the_prefix_and_trailing_newline(self):
+        prefix = b"gitdir: "
+        for length in (4096, 4097):
+            marker = prefix + b"x" * (length - len(prefix) - 1) + b"\n"
+            self.write(f"repo{length}/.git", marker)
+        report = self.scan("--git", "--apparent")
+        self.assertEqual({r["relative_path"] for r in report["artifacts"]},
+                         {"repo4096", "repo4096/.git"})
+        marker = next(row for row in report["artifacts"] if row["kind"] == "gitfile")
+        self.assertEqual(marker["bytes"], 4096)
+
     def test_git_inventory_tracks_storage_once_and_preserves_the_default(self):
         for directory in ("app/.git", "app/vendor/nested/.git", "archive"):
             self.write(directory + "/HEAD", b"ref: refs/heads/main\n")

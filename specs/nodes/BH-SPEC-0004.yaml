@@ -2,7 +2,7 @@ id: BH-SPEC-0004
 title: Current scanner mechanics
 kind: spec
 created_at: '2026-12-26T04:14:00Z'
-updated_at: '2026-12-26T04:14:00Z'
+updated_at: '2026-12-26T04:34:17Z'
 status: outlined
 depends_on: []
 refines: []
@@ -113,163 +113,59 @@ specification:
   missing_direct_support:
   - scoped_acquisition
   - startup_disk_aliases
+  review:
+    scan_lifetime:
+      source:
+      - src/lib.rs::scan_with_policy
+      - src/scan_session.rs::run_detailed
+      - vendor/hunter-fs-core/src/session.rs::run_scoped_workers
+      tests:
+      - app::tests::directories_are_listed_off_the_calling_thread_and_callbacks_stay_on_it
+      - app::tests::callback_unwind_closes_scoped_workers_and_allows_a_followup_scan
+      - core::engine::tests::session_runs_engine_on_caller_and_joins_before_outer_finalization
+      review: Caller affinity, coordinator serialization and unwind join exercised. No exhaustive interleaving
+        proof.
+    terminal:
+      source:
+      - src/scan_session.rs::run_detailed
+      - src/scan_session.rs::failed_start
+      - src/lib.rs::io_error
+      tests:
+      - app::migration_parity::golden_lifecycle_preserves_status_partial_and_terminal_order
+      - app::tests::real_errors_still_make_a_changing_scan_incomplete
+      - app::tests::renamed_file_is_reported_as_changed_without_counting_its_new_name_twice
+      - app::tests::cancellation_emits_a_partial_completion_and_terminal_state
+      - app::scan_session::tests::failed_admission_warns_then_finishes_without_starting_work
+      review: Covers churn, I/O, cancellation and setup failure. Source establishes precedence when multiple
+        conditions coincide.
+  claim_owners:
+    scan_lifetime: BH-SPEC-0004
+    terminal: BH-SPEC-0004
+    backend_lifetime: BH-SPEC-0201
+    cloud_guard: BH-SPEC-0201
+    scoped_session: BH-SPEC-0201
+    session_assembly: BH-SPEC-0201
+    root_admission: BH-SPEC-0202
+    root_backend: BH-SPEC-0202
+    managed_locations: BH-SPEC-0202
+    startup_disk_aliases: BH-SPEC-0202
+    scoped_acquisition: BH-SPEC-0203
+    symlink_scope: BH-SPEC-0203
+    directory_worker: BH-SPEC-0204
+    directory_listing: BH-SPEC-0204
+    paged_directories: BH-SPEC-0204
+    sizes: BH-SPEC-0205
+    measurement_backend: BH-SPEC-0205
+    entry_processing: BH-SPEC-0205
+    result_execution: BH-SPEC-0206
+    traversal_coordinator: BH-SPEC-0206
+    scan_engine: BH-SPEC-0206
+    memory_scope: BH-SPEC-0207
+    process_platform_assembly: BH-SPEC-0207
+    git_inventory: BH-SPEC-0208
 acceptance:
-- '[git_inventory] MUST Only the explicit Git inventory scans working copies, Git directories and bare
-  stores using existing listings and physical markers. Classify nested checkouts throughout the tree.
-  Read at most 4097 bytes from a regular .git marker to recognize a gitfile up to 4096 bytes and infer
-  checkout type. Do not follow its pointer, symlinks, alternates or commondir. Do not invoke Git or modify
-  the scanned tree. Report inclusive workspace, Git data, objects, loose buckets, packs, indexes, LFS
-  and worktree administration sizes under the existing cancellation, admission and partial-result rules.
-  This pathname profile does not guarantee a race-free view or validate Git object integrity. Compose
-  scheduling and byte publication independently. Default Git scans rotate discovery outside selected subtrees,
-  selected .git, objects and objects/pack paths, and remaining details using the bounded Hunter hybrid
-  schedule. Names influence priority only. Discovery is best effort under worker concurrency and pressure.
-  Other modes keep depth-first dispatch. Optional progressive observers sample changed unfinished inclusive
-  totals at coordinator checkpoints after an initial 25 ms delay, then about 100 ms apart. Keep at most
-  one pending index per finding and charge that storage to the finding budget. Completion remains authoritative
-  and is emitted once per measured row. Progress never adds to measured bytes or changes terminal status
-  by itself.'
-- '[scoped_acquisition] MUST Experimental scan_with_candidate_access uses one explicit ScanAccess for
-  admission, worker listings/measurements and coordinator fallback through join. Scoped failures never
-  retry through native paths or pathname bulk metadata; scoped error decoration never probes a native
-  pathname and preserves backend errno/kind/message rather than diagnosing a replacement object; cached
-  result/error precedence stays unchanged. File slots changed to links or directories produce a change
-  notice instead of counting target/link bytes. Default CLI/GUI entrypoints retain standard acquisition
-  and policy.'
-- '[process_platform_assembly] MUST Capture requested QoS at the existing coordinator setup point and
-  apply it on workers and the optional sampler before their bodies. Ignore platform set failures as before.
-  Read current-process CPU baseline during profile construction and CPU/RSS on samples through Hunter.
-  BuildHunter owns interval, deltas, decreasing-counter handling, averages/peaks, profile ABI and presentation.
-  Missing counters remain unavailable independently. No automatic scheduling or sampling is introduced
-  by Hunter, and process totals do not become per-scan attribution.'
 - '[scan_lifetime] MUST For this existing entrypoint, run workers within the scan call and finish them
   before returning; policy and emit execute serially on the coordinator, not concurrently on workers.'
-- '[sizes] MUST Default Unix sizes use metadata.blocks().saturating_mul(512); apparent uses metadata.len();
-  non-Unix falls back to apparent. Sum only non-nested roots; hard links are counted by pathname. These
-  are not reclaimable bytes.'
 - '[terminal] MUST Map failure, cancellation, I/O errors and observed disappearance to Failed, Cancelled,
   Incomplete and CompletedWithChanges respectively; CompletedWithChanges can retain partial sizes and
   notices.'
-- '[symlink_scope] MUST Traversal and measurement do not follow symbolic links. The catalog observer may
-  request a terminal unmeasured symlink finding. The separately retained legacy numeric policy still uses
-  fs::metadata to resolve recognized symlinked marker files; it is not the catalog marker policy or a
-  universal no-follow guarantee.'
-- '[backend_lifetime] MUST Run coordinator and each worker through Hunter with_guarded_backend. Enter
-  Hunter NonMaterializingIoGuard before backend preparation; retain it through body completion and owned
-  backend drop. Coordinator body includes sampler/worker join, final profiles and Finished. Worker body
-  owns WorkerAdapter through the directory-worker loop; prepared measurement state drops before the adapter/guard.
-  Guard failure maps to existing Warning/Finished(Failed) or SetupFailed paths. Actual backend factories
-  are infallible borrowed Probes or WorkerAdapter assembly; generic backend-setup errors are uninhabited
-  in this integration. Cloud path policy and dataless error decoration stay product-owned. The public
-  guard alias is source-compatible. Restoration remains best effort on ordinary unwind, not abort.'
-- '[cloud_guard] MUST Enter the macOS non-materialization guard before traversal and on workers; guard
-  setup failure ends the scan with Failed. Other OS/providers do not acquire a universal no-download guarantee.'
-- '[managed_locations] MUST On macOS, lexically exclude each user''s Library/Mobile Documents, Library/CloudStorage
-  and Library/Developer/CoreDevice/DeviceFS namespaces, including their descendants and the /System/Volumes/Data/Users
-  spelling. Normalize dot/parent components without filesystem resolution; do not use HOME. Do not match
-  the Shared account; preserve exact path-component boundaries. Selected excluded roots are warned before
-  root metadata, markers or listings; recursively discovered excluded paths are warned and skipped before
-  child routing/classification. A skipped namespace preserves warning/Incomplete semantics, with affected
-  artifact ancestry partial. DeviceFS is a connected-device namespace, not a local build inventory. This
-  is product path policy even when the namespace is unmounted, not detection of every mount/provider or
-  a symlink confinement guarantee. Non-macOS admission is unchanged.'
-- '[startup_disk_aliases] MUST On a standard macOS scan rooted at /, skip a recognized Data backing directory
-  during child admission only when both it and the corresponding public directory have the same device
-  and inode under no-follow metadata checks. Preserve explicit subtree scans, distinct entries, symlinks,
-  and traversal on inconclusive identity. Scoped backends retain their own access policy. A confirmed
-  alias adds no warning or duplicate bytes.'
-- '[memory_scope] MUST Apply buildhunter.scan.resources per-scan retention/admission limits. Completed
-  ledger slots release immediately, worker responses and profile pending samples are bounded. Do not infer
-  a whole-process RSS ceiling from estimated payload quotas; consumer report copies, opaque allocations
-  and multiple consumers/windows require separate accounting.'
-- '[result_execution] MUST The result pump checks outstanding work and stop before checkpoint/receive,
-  retires each received response before the post-receipt stop check, and dispatches only if running. Timed
-  profile waits repeat checkpoints without receipt on timeout. Blocking waits and disconnected-channel
-  behavior remain unchanged; channel loss breaks the loop but does not itself override the host final-status
-  precedence. ArtifactHandler initializes root work and finalizes open results; Hunter TraversalCoordinator
-  owns admission/pump/task bookkeeping and reports loop outcome separately from product status. Hunter
-  scoped session stops host helpers and closes the queue inside the outer thread scope; the product session
-  publishes Finished only after actual join.'
-- '[root_admission] MUST Delegate initial managed-location preflight and metadata sequencing to Hunter
-  ScanEngine::run through TraversalCoordinator calling admit_root. ArtifactHandler Skipped handling warns
-  and declines initialization before the result pump/finish callback; Unavailable warns but retains the
-  existing pump/finalization path. Observed Directory/Entry uses original metadata and existing scheduling/classification.
-  Cloud guard lifetime, lexical managed-location policy and product status stay local; no stop check is
-  added before root observation.'
-- '[root_backend] MUST After managed-location admission, observe the selected root once through the guarded
-  Probes backend. Reuse returned metadata for directory startup or selected-entry measurement, even when
-  startup was pre-cancelled. Missing selected roots remain warnings/Incomplete rather than ordinary child
-  churn. Final root symlinks are entries and are not followed; intermediate components/read_dir remain
-  path-based with existing race limits. Probes preserves error decoration, hooks and counters; marker
-  following and the decision to request bulk acquisition stay product-owned.'
-- '[directory_worker] MUST After worker materialization guard setup, execute directory tasks through Hunter
-  DirectoryWorker. Publish Listed before measurement and send a returned cancelled/partial Measured result.
-  On receiver rejection stop before further measurement or another task. Keep marker/prefetch interpretation
-  and opt-in timers in the host adapter. Hunter owns requested batch acquisition/lookup; guarded preparation
-  policy, portable fallback effects and error decoration stay in the host measurement module. Guard setup
-  failure still sends SetupFailed; panic/queue closure and terminal publication retain their enclosing
-  scope obligations.'
-- '[directory_listing] MUST Open the directory through guarded Probes and collect entries/errors via Hunter
-  collect_directory_event_pages. Invoke local observe_legacy_marker per successful entry before storing
-  it, without delaying marker I/O until after enumeration. Regular recognized files and intentional symlink-marker
-  following retain their prior bit/error behavior. Retain child/context on observer error; disabled legacy
-  policy performs no marker probes. Preserve visitor order/stop/outcome semantics and invoke the test
-  post-list hook after all outcomes except OpenFailed.'
-- '[paged_directories] MUST Keep the single listing path when the directory fits. On rollover retain legacy
-  and physical Git marker facts across pages. Classify the directory once after the first visit. Only
-  for Traverse reopen through the same guarded backend and route children of that second visit once, in
-  pages of at most 512 entries. Preserve admission checks, errors, partial results and cancellation. Reconcile
-  selected files immediately with page-local indices. Only the original task owns directory bytes, completion
-  and any promised worker response. A fresh visit can observe filesystem changes. A portable metadata
-  check before reopening rejects observed replacement links but provides no atomic pathname guarantee.'
-- '[measurement_backend] MUST WorkerAdapter times measurement::measure_directory; local MetadataBackend
-  observes directory metadata then prepares owned file-measurement state through Hunter measure_with.
-  Prepare after directory errors/pre-cancellation and preserve original slots and partial outcomes. Delegate
-  requested Darwin acquisition and prepared consume-once lookup to Hunter. Keep file-slot eligibility,
-  injected test error precedence, Unsupported/missing portable fallback effects, counters and error decoration
-  in the host module at the same boundaries. Retain the outer worker guard through prepared state use/drop;
-  queues, receiver, joins and status are unchanged.'
-- '[scoped_session] MUST Product scan_session::run selects the guard/backend constructors and owns profile/QoS
-  setup, host construction, final status and event/report publication. Hunter with_scan_session_schedule
-  owns guarded backend lifetime, the empty shared queue and capped worker-count selection. Its non-cloneable
-  ScanSession token is consumed once to launch scoped work; root admission stays inside the guarded caller
-  coordinator. Hunter starts host sampler helpers, launches workers, invokes coordinator on caller thread,
-  drops helper-stop guard, closes queue and joins before returning. Move receiver into coordinator and
-  release unread responses before return/unwind joins. Worker SetupFailed still passes through the existing
-  host result pump. Admission failure emits Warning then Finished(Failed) without starting work; successful
-  scoped completion drains final profiles before one Finished. Callback or worker panic unwinds without
-  product Finished. Keep guards through join.'
-- '[session_assembly] MUST Delegate guard/backend scope, queue construction and capped parallelism to
-  with_scan_session_schedule and consume ScanSession::run_engine once. Allocate bounded ScanChannel at
-  the existing point before profile/QoS capture and clone the worker producer before launch. EngineLaunch
-  passes guarded Probes, raw root, cloud preflight and idle interval. Hunter drops the original producer
-  before caller-thread ArtifactHandler construction and begin_profile, invokes ScanEngine and releases
-  unread receiver before collect. Product collect extracts report inputs and releases progress before
-  helper stop/queue closure/join, matching the original lifetime. Factory/engine panic skips collect;
-  collection panic still joins before outer backend/guard release. Worker panic may surface after collection
-  at join, so keep final Profile/Finished after actual join. Root admission policy, worker/helper effects/QoS,
-  byte/profile/status mapping and final event/report publication remain local; no extra stop probe, I/O
-  or thread.'
-- '[traversal_coordinator] MUST Replace private Scanner with ArtifactHandler implementing Hunter ScanHandler.
-  Hunter engine delegates to the coordinator owning TraversalTasks and borrows the scoped queue; preserve
-  reserve/telemetry/publish ordering, receipt accounting, speculative measurement retirement, root outcome
-  handling and partial completion callback timing. Keep marker/classification/ancestry, child-selection
-  policy, selected-size membership, warning/status interpretation and final report/events in product code.
-  Handler has no queue/ledger fields. Ledger releases after handler finish and before coordinator return;
-  unread receiver still releases before the enclosing scope join.'
-- '[entry_processing] MUST ArtifactHandler supplies checkpoint/access/stop, directory scheduling and file
-  selection through ScanHandler. Engine ChildTraversal routing preserves original indices, context clones
-  and stop prefix; release listing before selected measurement. Hunter PendingSelection owns SelectedMeasurementPlan
-  plus opaque ArtifactBranch; root/worker/fallback precedence and original slot lookup retain cached errors
-  without retry. Missing/out-of-range/consumed slots fall back once through guarded Probes. Keep selected-entry
-  checkpoint cadence, byte mode/aggregation, affected ancestry and partial completion in host callbacks.
-  finish_directory runs before selected/ cached buffers and branch state release; no cancellation check
-  or I/O is added.'
-- '[scan_engine] MUST ArtifactHandler uses consuming ScanEngine run/drive inside the existing scoped session.
-  After receipt/stop handling, host response decodes SetupFailed or typed DirectoryResult. Engine lists
-  telemetry before taking state, notifies promised measurement count, and calls host preparation. Abandon
-  retains stop/partial policy; Complete records ignored speculative work then finishes the branch. Traverse
-  routes children, completes empty unselected work, defers selected work when promised, or resolves immediately
-  otherwise. Measured consumes deferred selection once; ignored responses have no measurement/status effects.
-  Keep guards, receiver-before-join and final Profile/Finished after join unchanged. Drained is not a
-  success status.'

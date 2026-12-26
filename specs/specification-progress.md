@@ -1,5 +1,16 @@
 # BuildHunter — architecture and specification progress
 
+## [Scanner decomposition and evidence](scanner-review.md) — 2026-12-26
+
+The current scan draft now projects its 24 constraints to BH-SPEC-0004 and
+eight refinements. SpecGraph review links close the project-side trace gaps for
+scoped acquisition and startup disk aliases. The SpecPM draft text and its
+evidence declarations retain their original identity. Tests exercise scoped
+type replacement and the Git marker limit. Current scanner ownership,
+admission policy and target composition are stable across both client roles.
+See the [scanner review](scanner-review.md) for the replay, limitations and
+input digests and the [map hashes](specgraph-pilot.md#validation-record).
+
 ## [SpecGraph product workspace pilot](specgraph-pilot.md) — 2026-12-26
 
 Recovered at `800d6a139e96449611758bc0bcb8cdf6751a7377`.

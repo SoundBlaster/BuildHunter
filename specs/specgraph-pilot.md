@@ -7,10 +7,23 @@ Start a change at a **claim**. For the startup disk example, open
 [scanner contract](current-scan.spec.yaml) and inspect the tests and consumers
 below. For a new change, start with [the Git visibility proposal](nodes/BH-SPEC-0181.yaml).
 
+## Scanner decomposition
+
+[Scanner graph and executable review](scanner-review.md) · [Claim owners](nodes/BH-SPEC-0004.yaml)
+
+The scanner now has two cross-cutting criteria and eight named refinements.
+Each of its original 24 conditions lives in one place. The projected parent
+keeps the registry and hand-edited review for the two shared conditions.
+Sync checks exact imported wording against the owned criteria before writing.
+Its eight slices preserve the draft contract and carry their own reviews.
+Follow the aliases to 0202 and the Git proposal to 0208. At this snapshot
+there are 27 nodes and 145 criteria. Counts in the initial pilot below
+describe the pre-split snapshot.
+
 ## What crossed the boundary
 
 The imported baseline is BuildHunter `800d6a139e96449611758bc0bcb8cdf6751a7377`. All 17 draft
-BoundarySpecs project to 17 stable nodes with 138 ordered criteria. The two
+BoundarySpecs project to 17 boundary IDs with 138 imported criteria. The two
 handwritten refinements add seven criteria. Each node starts at `outlined`.
 A MUST in an imported draft preserves the author's wording. Acceptance by
 the owner and verification of a particular revision remain separate decisions.
@@ -21,7 +34,7 @@ flowchart LR
     CI["01 CI"]
     Web["02 Website"]
     Budget["03 Resource limits"]
-    Scan["04 Traversal"]
+    Scan["04 Scanner"]
     Filter["05 Classification"]
     Bridge["06 Bridge"]
     App["07 Clients"]
@@ -46,14 +59,17 @@ flowchart LR
     Product -.-> Registry["13 Catalog"]
     Registry --> Rules
   end
-  Alias["180 Recovered aliases"] ==>|refines| Scan
-  Git["181 Proposed visibility experiment"] ==>|refines| Scan
+  Roots["0202 Admission"] ==>|refines| Walk["0206 Coordinator"]
+  Walk ==>|refines| Scan
+  Inventory["0208 Git"] ==>|refines| Scan
+  Alias["180 Recovered aliases"] ==>|refines| Roots
+  Git["181 Proposed visibility experiment"] ==>|refines| Inventory
   Git --> Budget & App
 ```
 
 Solid arrows point to required local providers or explicit prerequisites.
 Dotted arrows show optional providers. Thick arrows identify refinements.
-The first 17 nodes contain 18 required local edges, three optional edges
+The initial 17 nodes contain 18 required local edges, three optional edges
 and 33 external capability references (including repeated uses).
 Resolve edges by capability ID. For example, the plugin scanner boundary
 provides `buildhunter.plugin.scan`. External requirements keep their
@@ -92,7 +108,8 @@ queries graph health and targeted product advice. The pilot expects review
 for each authored leaf. An advisor recommendation is a proposed next step.
 Allowed paths are confined to the individual YAML files. Run the advisor
 against a handwritten leaf. Broad refinement of generated nodes would be lost
-on sync.
+on sync. The scanner [review protocol](scanner-review.md#changing-a-claim)
+protects its annotated clauses during sync.
 
 ## Retrospective · startup disk aliases
 
@@ -132,21 +149,23 @@ Both leaves returned `refine_spec` with review required.
 3. Review that node and the native recommendation. After an owner decision, update affected SpecPM contracts, maps and implementation together. Re-run the applicable behavioral checks and link fresh evidence to the criterion and revision.
 4. Run `make specpm-validate`, then `"$sgpy" -B scripts/specgraph_pilot.py --sync` and the read-only check. Inspect the generated diff and commit both sides together. Allocate a permanent ID in the adapter for any new boundary. Restore a previous state by reverting the pilot changes together.
 
-## Decision after the pilot
+## Decision at initial import
 
 Use the graph to plan individual changes. Keep existing boundary text under
 SpecPM ownership during the trial. The project adapter is one-way. A second
 editable copy of the same contract would create conflicting ownership.
 
-- Native health flags 12 of 17 imports above five criteria. Start decomposition with the 24-criterion scanner. Both leaves have zero health observations at this snapshot.
+- Native health initially flagged 12 of 17 imports above five criteria. The [scanner review](scanner-review.md) reduces the count to 11. Both authored refinements and all nine scanner owners pass graph health.
 - 56 of 138 constraints have an explicit test reference and 54 have both source and test references. Five lack any direct `constraints.<id>` link in SpecPM evidence. These counts describe declarations. A matching file or symbol alone cannot establish test execution or behavior.
-- Review `scoped_acquisition`, `startup_disk_aliases`, bridge `catalog_progress`, application `artifact_progress` and catalog `size_observer` first. The recovered leaf supplies anchors for aliases while the original five gaps remain visible.
+- Review `scoped_acquisition`, `startup_disk_aliases`, bridge `catalog_progress`, application `artifact_progress` and catalog `size_observer` first. The [scanner review](scanner-review.md) supplies source and test anchors for both scanner claims. All five original SpecPM gaps remain visible.
 - Trial exit requires a reviewed new leaf, a revision-bound behavioral result, and an explicit decision about which representation owns each migrated claim before retiring a SpecPM boundary. No owner acceptance or production enforcement is implied by this pilot.
 
 ## Validation record
 
+At initial import, before the [scanner split](scanner-review.md).
+
 Local macOS, 2026-12-26. All 19 YAML files passed native lint. Native inventory
-loaded 145 criteria. Both targeted reviews and the Git history replay passed.
+loaded 145 criteria. Both targeted reviews and the Git history replay passed. The [scanner snapshot](scanner-review.md#local-verification-snapshot) records the expanded inventory.
 On a disposable TB5 copy, changing a source constraint, removing a dependency
 target, renaming a Rust test, introducing a dependency cycle and breaking a
 claim ID each failed the check. The restored fixture passed.
