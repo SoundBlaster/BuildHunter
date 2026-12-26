@@ -199,6 +199,13 @@ constraints:
     inventory. This is product path policy even when the namespace is unmounted,
     not detection of every mount/provider or a symlink confinement guarantee.
     Non-macOS admission is unchanged.
+- id: startup_disk_aliases
+  level: MUST
+  statement: On a standard macOS scan rooted at /, skip a recognized Data backing directory during
+    child admission only when both it and the corresponding public directory have the same
+    device and inode under no-follow metadata checks. Preserve explicit subtree scans,
+    distinct entries, symlinks, and traversal on inconclusive identity. Scoped backends
+    retain their own access policy. A confirmed alias adds no warning or duplicate bytes.
 - id: memory_scope
   level: MUST
   statement: 'Apply buildhunter.scan.resources per-scan retention/admission limits. Completed ledger slots release immediately, worker responses and profile pending samples are bounded. Do not infer a whole-process RSS ceiling from estimated payload quotas; consumer report copies, opaque allocations and multiple consumers/windows require separate accounting.'

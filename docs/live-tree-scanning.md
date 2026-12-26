@@ -117,3 +117,15 @@ All churn tests run with the feature enabled as well as disabled. See
 [performance.md](performance.md#opt-in-macos-batch-metadata-experiment-51) for the
 paired report-equality and timing harness. Full replacement of directory discovery
 and live iCloud/sandbox acceptance remain outside this initial experiment.
+
+## Startup disk aliases on macOS
+
+When scanning `/`, the public directory `/Users` and its backing directory
+`/System/Volumes/Data/Users` can lead to the same files. The standard scanner
+prefers the public path at known macOS firmlink boundaries if both directory
+entries have matching device and inode numbers. It checks these pairs at
+child admission before discovery or measurement. A missing or inconclusive
+identity keeps the branch eligible. The check applies to the standard filesystem
+backend. Direct scans of the Data volume or its subfolders use the selected
+root. Unique Data content remains eligible. A live remount can change identity
+after the check.
