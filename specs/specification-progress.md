@@ -24,7 +24,17 @@ denied, current HC parsing and both client contexts, and SpecPM validation
 with four existing warnings and zero errors. The probe used a restricted
 traversal and the local Rust library. The user's working Mac was unavailable.
 
+A follow-up addresses the CI Clippy diagnostic in ResourceHistory.
+Filtering zero elapsed time before computing the mean preserves the CPU
+profile semantics for CLI and GUI. No profile format or HC role changed.
+The local all-target all-feature Clippy invocation and 123 Rust tests passed.
+On a live home scan the GUI catalog emitted 1,923 results and the Git
+bridge emitted 65,068. Neither contained a leading slash or a repeated
+path after stripping leading slashes. Both runs returned incomplete status.
+
 SHA-256 for this revision
+
+- `src/resources.rs` `1336467ce962e74ae22eb57a426e64cf5cf4252a583e6d6c96191817257a9884`
 
 - `src/lib.rs` `49f0bcfb7adfbe6b2f21172ced0069713264d53f0c53aef6bc7f26c17d04e8f5`
 - `specs/current-scan.spec.yaml` `abed08f2b2e2936c0a926f736783581785b41cddcd979df305c3787915994707`

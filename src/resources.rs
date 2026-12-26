@@ -77,10 +77,12 @@ impl ResourceHistory {
         }
         self.summary.cpu_user_ns = cpu(sample).map(|value| value.0);
         self.summary.cpu_system_ns = cpu(sample).map(|value| value.1);
-        self.summary.average_cpu_cores = cpu(sample).and_then(|(user, system)| {
-            (sample.elapsed_us > 0)
-                .then(|| (user as f64 + system as f64) / (sample.elapsed_us as f64 * 1000.0))
-        });
+        self.summary.average_cpu_cores =
+            cpu(sample)
+                .filter(|_| sample.elapsed_us > 0)
+                .map(|(user, system)| {
+                    (user as f64 + system as f64) / (sample.elapsed_us as f64 * 1000.0)
+                });
         self.summary.current_rss_bytes = rss(sample);
         if let Some(rss) = rss(sample) {
             self.summary.sampled_peak_rss_bytes =
