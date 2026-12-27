@@ -1,0 +1,73 @@
+id: BH-SPEC-0205
+title: Size selection, byte accounting and acquisition fallback
+kind: spec
+created_at: '2026-12-26T04:30:00Z'
+updated_at: '2026-12-26T04:30:00Z'
+status: outlined
+refines:
+- BH-SPEC-0206
+depends_on: []
+allowed_paths:
+- specs/nodes/BH-SPEC-0205.yaml
+specification:
+  origin: scanner_slice
+  boundary: buildhunter.current.scan
+  owner: SharedRuntime/Scanner/Measurement
+  review:
+    sizes:
+      source:
+      - vendor/hunter-fs-core/src/lib.rs::metadata_bytes
+      - src/lib.rs::total_bytes
+      - src/lib.rs::add_subtree_bytes
+      tests:
+      - core::tests::sparse_file_sizes_match_platform_metadata
+      - core::tests::hard_links_remain_individually_measured
+      - app::tests::nested_subtrees_propagate_partial_sizes_and_complete_innermost_once
+      - cli::test_nested_artifacts_count_once_and_scan_does_not_modify_files
+      review: Unix block and logical length comparisons include sparse files, hard links and nested totals.
+        Non-Unix fallback inspected only.
+    measurement_backend:
+      source:
+      - src/measurement.rs::measure_directory
+      - src/measurement.rs::prepare_files
+      - src/measurement.rs::measure
+      - vendor/hunter-fs-core/src/task.rs::measure_with
+      tests:
+      - app::measurement::tests::precancelled_pass_still_prepares_after_directory_failure
+      - app::measurement::tests::prepared_batch_preserves_consumption_fallbacks_and_error_provenance
+      - app::measurement::tests::omitted_file_slots_do_not_acquire_a_batch
+      - app::measurement::tests::cached_entry_error_is_decorated_without_stat_fallback_or_counter_increment
+      review: Batch tests require the macOS feature. Recheck with the portable and bulk builds separately.
+    entry_processing:
+      source:
+      - src/lib.rs::visit_file
+      - src/lib.rs::measure_file
+      - src/lib.rs::entry_measured
+      - vendor/hunter-fs-core/src/processing.rs::resolve
+      tests:
+      - core::processing::tests::resolution_keeps_root_precedence_cached_errors_original_positions_and_missing_fallbacks
+      - core::engine::tests::deferred_root_and_pruned_child_share_ledger_without_retrying_cached_errors
+      - core::engine::tests::immediate_measurement_keeps_original_path_and_finishes_before_payload_release
+      - app::tests::planned_children_preserve_nested_sizes_and_host_pruning
+      - app::tests::nested_subtrees_propagate_partial_sizes_and_complete_innermost_once
+      review: Covers slot order, cached error priority, single completion and nested partial propagation.
+        Checkpoint stride and branch ownership inspected in source.
+acceptance:
+- '[sizes] MUST Default Unix sizes use metadata.blocks().saturating_mul(512); apparent uses metadata.len();
+  non-Unix falls back to apparent. Sum only non-nested roots; hard links are counted by pathname. These
+  are not reclaimable bytes.'
+- '[measurement_backend] MUST WorkerAdapter times measurement::measure_directory; local MetadataBackend
+  observes directory metadata then prepares owned file-measurement state through Hunter measure_with.
+  Prepare after directory errors/pre-cancellation and preserve original slots and partial outcomes. Delegate
+  requested Darwin acquisition and prepared consume-once lookup to Hunter. Keep file-slot eligibility,
+  injected test error precedence, Unsupported/missing portable fallback effects, counters and error decoration
+  in the host module at the same boundaries. Retain the outer worker guard through prepared state use/drop;
+  queues, receiver, joins and status are unchanged.'
+- '[entry_processing] MUST ArtifactHandler supplies checkpoint/access/stop, directory scheduling and file
+  selection through ScanHandler. Engine ChildTraversal routing preserves original indices, context clones
+  and stop prefix; release listing before selected measurement. Hunter PendingSelection owns SelectedMeasurementPlan
+  plus opaque ArtifactBranch; root/worker/fallback precedence and original slot lookup retain cached errors
+  without retry. Missing/out-of-range/consumed slots fall back once through guarded Probes. Keep selected-entry
+  checkpoint cadence, byte mode/aggregation, affected ancestry and partial completion in host callbacks.
+  finish_directory runs before selected/ cached buffers and branch state release; no cancellation check
+  or I/O is added.'

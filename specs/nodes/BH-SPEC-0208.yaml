@@ -1,0 +1,53 @@
+id: BH-SPEC-0208
+title: Explicit Git inventory, priorities and progressive totals
+kind: spec
+created_at: '2026-12-26T04:30:00Z'
+updated_at: '2026-12-26T04:30:00Z'
+status: outlined
+refines:
+- BH-SPEC-0004
+depends_on: []
+allowed_paths:
+- specs/nodes/BH-SPEC-0208.yaml
+specification:
+  origin: scanner_slice
+  boundary: buildhunter.current.scan
+  owner: SharedRuntime/Scanner/GitStorage
+  review:
+    git_inventory:
+      source:
+      - src/git_storage.rs::gitfile
+      - src/git_storage.rs::classify
+      - src/git_storage.rs::git_lane
+      - src/git_storage.rs::scan
+      - src/git_storage.rs::bh_scan_git_v2
+      - src/size_updates.rs::checkpoint
+      - src/size_updates.rs::changed
+      tests:
+      - cli::test_gitfile_limit_counts_the_prefix_and_trailing_newline
+      - cli::test_git_inventory_tracks_storage_once_and_preserves_the_default
+      - cli::test_git_inventory_does_not_follow_references_or_open_special_files
+      - app::git_storage::tests::strategies_preserve_final_inventory_and_work_without_profiling
+      - app::git_storage::tests::cancelling_from_progress_keeps_a_partial_prefix
+      - app::size_updates::tests::batches_are_bounded_absolute_deduplicated_and_never_follow_completion
+      - core::work::tests::hybrid_rotates_across_lanes_and_skips_empty_ones
+      - core::work::tests::hybrid_shares_limits_and_uses_newest_work_under_pressure
+      review: Marker bounds, pointer isolation, final parity, batching and cancellation exercised. Default
+        product Git scans use hybrid dispatch. The compatibility ABI selects depth-first with selector
+        0. Timer intervals are coordinator checkpoints. BH-SPEC-0181 is a proposal.
+acceptance:
+- '[git_inventory] MUST Only the explicit Git inventory scans working copies, Git directories and bare
+  stores using existing listings and physical markers. Classify nested checkouts throughout the tree.
+  Read at most 4097 bytes from a regular .git marker to recognize a gitfile up to 4096 bytes and infer
+  checkout type. Do not follow its pointer, symlinks, alternates or commondir. Do not invoke Git or modify
+  the scanned tree. Report inclusive workspace, Git data, objects, loose buckets, packs, indexes, LFS
+  and worktree administration sizes under the existing cancellation, admission and partial-result rules.
+  This pathname profile does not guarantee a race-free view or validate Git object integrity. Compose
+  scheduling and byte publication independently. Default Git scans rotate discovery outside selected subtrees,
+  selected .git, objects and objects/pack paths, and remaining details using the bounded Hunter hybrid
+  schedule. Names influence priority only. Discovery is best effort under worker concurrency and pressure.
+  Other modes keep depth-first dispatch. Optional progressive observers sample changed unfinished inclusive
+  totals at coordinator checkpoints after an initial 25 ms delay, then about 100 ms apart. Keep at most
+  one pending index per finding and charge that storage to the finding budget. Completion remains authoritative
+  and is emitted once per measured row. Progress never adds to measured bytes or changes terminal status
+  by itself.'

@@ -1,0 +1,121 @@
+{
+  "mode" : "specgraph_trial",
+  "namespace" : "BridgeSpec",
+  "obligations" : [
+    {
+      "code" : 21,
+      "criterion" : "lossy-terminal",
+      "name" : "invalidUTF8Delivery"
+    },
+    {
+      "code" : 22,
+      "criterion" : "lossy-terminal",
+      "name" : "cleanDelivery"
+    },
+    {
+      "code" : 23,
+      "criterion" : "terminal-integrity",
+      "name" : "hiddenSubstitution"
+    },
+    {
+      "code" : 24,
+      "criterion" : "terminal-integrity",
+      "name" : "visibleSubstitution"
+    },
+    {
+      "code" : 25,
+      "criterion" : "terminal-delivery",
+      "name" : "closedChannel"
+    },
+    {
+      "code" : 26,
+      "criterion" : "terminal-delivery",
+      "name" : "abandonedStream"
+    },
+    {
+      "code" : 27,
+      "criterion" : "terminal-delivery",
+      "name" : "staleStream"
+    },
+    {
+      "code" : 28,
+      "criterion" : "terminal-delivery",
+      "name" : "staleApply"
+    }
+  ],
+  "passport" : {
+    "digest" : "sha256:0cd28a280fe06198df2f29485be4531c4358e5251ff7a687855303400391da43",
+    "feature" : "feature.buildhunter.bridge.terminal",
+    "id" : "fp.buildhunter.bridge.terminal",
+    "version" : "0.1.0"
+  },
+  "ports" : [
+
+  ],
+  "sites" : [
+    {
+      "anchor" : {
+        "language" : "swift",
+        "module" : "BuildHunter",
+        "path" : "macos/Sources/BuildHunter/Scanning/RustScanEventSource.swift",
+        "repository" : "buildhunter",
+        "revision" : "7a90f57e375afd097ca96a59cb299f02065a3840",
+        "symbol" : "RustScanBridgeContext.finish(status:)"
+      },
+      "binding" : "deliver-terminal",
+      "code" : 11,
+      "criteria" : [
+        "lossy-terminal",
+        "terminal-integrity",
+        "terminal-delivery"
+      ],
+      "element" : "terminal-delivery",
+      "name" : "finish",
+      "probe" : "buildhunter.terminal.send",
+      "requires" : [
+
+      ]
+    }
+  ],
+  "trial" : {
+    "admission" : "not_evaluated",
+    "gateState" : "none",
+    "mappingDigest" : "sha256:b8c4ac8c211551a3d8aa4da591f1ac7b653b36dd36229c7442baa4fe72c2fd64",
+    "node" : "BH-SPEC-0182",
+    "pointers" : [
+      {
+        "id" : "lossy-terminal",
+        "pointer" : "/acceptance/0",
+        "scenarios" : [
+          "BH-TERMINAL-LOSS",
+          "BH-TERMINAL-CLEAN"
+        ]
+      },
+      {
+        "id" : "terminal-integrity",
+        "pointer" : "/acceptance/1",
+        "scenarios" : [
+          "BH-TERMINAL-MASKED",
+          "BH-TERMINAL-VISIBLE"
+        ]
+      },
+      {
+        "id" : "terminal-delivery",
+        "pointer" : "/acceptance/2",
+        "scenarios" : [
+          "BH-TERMINAL-CLOSED",
+          "BH-TERMINAL-DISCARD",
+          "BH-TERMINAL-STALE",
+          "BH-TERMINAL-GUARD"
+        ]
+      }
+    ],
+    "profile" : "specgraph_trial_v1",
+    "reference" : "bridge-terminal",
+    "reviewState" : "specified",
+    "revision" : "sha256:d8e51c6fcc8d00f33a8555d46eaff9216aa2b25cefa113f5feea768ed9daab5a",
+    "scenario" : "BH-TERMINAL-LOSS",
+    "workspace" : "buildhunter"
+  },
+  "version" : 6
+}

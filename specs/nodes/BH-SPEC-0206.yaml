@@ -1,0 +1,80 @@
+id: BH-SPEC-0206
+title: Receipt accounting and coordinator dispatch
+kind: spec
+created_at: '2026-12-26T04:30:00Z'
+updated_at: '2026-12-26T04:30:00Z'
+status: outlined
+refines:
+- BH-SPEC-0004
+depends_on: []
+allowed_paths:
+- specs/nodes/BH-SPEC-0206.yaml
+specification:
+  origin: scanner_slice
+  boundary: buildhunter.current.scan
+  owner: SharedRuntime/Scanner/Traversal
+  review:
+    result_execution:
+      source:
+      - vendor/hunter-fs-core/src/execution.rs::drive_scan
+      - vendor/hunter-fs-core/src/coordinator.rs::drive
+      - src/lib.rs::response_received
+      tests:
+      - core::execution::tests::timeout_repeats_checkpoint_without_retiring_a_response
+      - core::execution::tests::stop_after_receipt_retires_but_does_not_dispatch_the_message
+      - core::coordinator::tests::disconnection_retains_unanswered_work_and_still_finalizes_on_caller
+      - app::tests::coordinator_profile_cancellation_preserves_receipt_and_dispatch_boundaries
+      review: Synthetic messages cover timeout, disconnect and stop after receipt. Product terminal status
+        is selected after the pump exits.
+    traversal_coordinator:
+      source:
+      - src/lib.rs::run
+      - src/lib.rs::enqueue
+      - src/lib.rs::prepare_directory
+      - vendor/hunter-fs-core/src/coordinator.rs::run
+      tests:
+      - core::coordinator::tests::root_recursive_tasks_and_measurement_receipts_share_one_owned_ledger
+      - core::coordinator::tests::checkpoint_cancellation_preserves_receive_retire_then_stop_boundary
+      - core::ledger::tests::completed_listing_storage_tracks_concurrency_not_visited_count
+      - app::tests::coordinator_consumes_ignored_speculative_measurement_before_finishing
+      review: Checks retirement, ledger reuse and ignored work. Queue ownership and telemetry order also
+        inspected at the host boundary.
+    scan_engine:
+      source:
+      - vendor/hunter-fs-core/src/engine.rs::run
+      - vendor/hunter-fs-core/src/engine.rs::drive
+      - src/lib.rs::response
+      - src/lib.rs::prepare_listing
+      - src/lib.rs::finish
+      tests:
+      - core::engine::tests::pages_measure_files_without_repeating_directory_completion
+      - core::engine::tests::control_response_is_host_interpreted_and_disconnection_retains_pending_work
+      - core::engine::tests::deferred_root_and_pruned_child_share_ledger_without_retrying_cached_errors
+      - core::engine::tests::launch_collects_host_and_drops_receiver_before_helpers_stop_and_join
+      - app::tests::coordinator_consumes_ignored_speculative_measurement_before_finishing
+      review: Page completion, cached errors, ignored responses and teardown exercised. A drained loop
+        alone cannot establish product success.
+acceptance:
+- '[result_execution] MUST The result pump checks outstanding work and stop before checkpoint/receive,
+  retires each received response before the post-receipt stop check, and dispatches only if running. Timed
+  profile waits repeat checkpoints without receipt on timeout. Blocking waits and disconnected-channel
+  behavior remain unchanged; channel loss breaks the loop but does not itself override the host final-status
+  precedence. ArtifactHandler initializes root work and finalizes open results; Hunter TraversalCoordinator
+  owns admission/pump/task bookkeeping and reports loop outcome separately from product status. Hunter
+  scoped session stops host helpers and closes the queue inside the outer thread scope; the product session
+  publishes Finished only after actual join.'
+- '[traversal_coordinator] MUST Replace private Scanner with ArtifactHandler implementing Hunter ScanHandler.
+  Hunter engine delegates to the coordinator owning TraversalTasks and borrows the scoped queue; preserve
+  reserve/telemetry/publish ordering, receipt accounting, speculative measurement retirement, root outcome
+  handling and partial completion callback timing. Keep marker/classification/ancestry, child-selection
+  policy, selected-size membership, warning/status interpretation and final report/events in product code.
+  Handler has no queue/ledger fields. Ledger releases after handler finish and before coordinator return;
+  unread receiver still releases before the enclosing scope join.'
+- '[scan_engine] MUST ArtifactHandler uses consuming ScanEngine run/drive inside the existing scoped session.
+  After receipt/stop handling, host response decodes SetupFailed or typed DirectoryResult. Engine lists
+  telemetry before taking state, notifies promised measurement count, and calls host preparation. Abandon
+  retains stop/partial policy; Complete records ignored speculative work then finishes the branch. Traverse
+  routes children, completes empty unselected work, defers selected work when promised, or resolves immediately
+  otherwise. Measured consumes deferred selection once; ignored responses have no measurement/status effects.
+  Keep guards, receiver-before-join and final Profile/Finished after join unchanged. Drained is not a
+  success status.'

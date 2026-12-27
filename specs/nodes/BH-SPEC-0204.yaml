@@ -1,0 +1,74 @@
+id: BH-SPEC-0204
+title: Worker delivery and paged directory listings
+kind: spec
+created_at: '2026-12-26T04:30:00Z'
+updated_at: '2026-12-26T04:30:00Z'
+status: outlined
+refines:
+- BH-SPEC-0206
+depends_on: []
+allowed_paths:
+- specs/nodes/BH-SPEC-0204.yaml
+specification:
+  origin: scanner_slice
+  boundary: buildhunter.current.scan
+  owner: SharedRuntime/Scanner/Traversal
+  review:
+    directory_worker:
+      source:
+      - src/lib.rs::run_worker_with_guard
+      - src/lib.rs::publish
+      - vendor/hunter-fs-core/src/worker.rs::run_directory_worker
+      tests:
+      - app::tests::worker_publishes_listing_before_metadata_and_cancelled_measurement_response
+      - app::tests::disconnected_worker_recipient_skips_measurement_and_leaves_next_task_queued
+      - app::tests::worker_guard_failure_publishes_setup_error_without_backend_work
+      - core::worker::tests::rejected_publication_stops_without_popping_another_task
+      - core::worker::tests::cancellation_after_listing_still_publishes_partial_measurement
+      review: Publication order and stop behavior exercised. Worker timing costs depend on the host.
+    directory_listing:
+      source:
+      - src/directory_pages.rs::collect
+      - src/directory_pages.rs::list_directory
+      - src/lib.rs::observe_legacy_marker
+      - vendor/hunter-fs-core/src/listing.rs::collect_directory_event_pages
+      tests:
+      - app::tests::listing_marker_observer_preserves_links_errors_and_policy_disabled_mode
+      - app::tests::unreadable_symlinked_marker_is_visible_for_parent_and_selected_artifact
+      - app::tests::markers_come_from_directory_listings_without_extra_probes
+      - core::tests::iteration_errors_do_not_discard_later_entries
+      review: Marker errors and disabled mode exercised. The post-list callback is a test seam.
+    paged_directories:
+      source:
+      - src/directory_pages.rs::collect
+      - src/directory_pages.rs::replay_pages
+      - src/lib.rs::route_pages
+      tests:
+      - app::resource_tests::paged_markers_children_and_totals_match_single_listing
+      - app::resource_tests::a_directory_replaced_by_a_link_before_replay_is_not_traversed
+      - app::resource_tests::paged_catalog_updates_are_monotonic_and_stop_is_partial
+      - app::git_storage::tests::markers_across_pages_preserve_repositories_and_packed_objects
+      - core::engine::tests::pages_measure_files_without_repeating_directory_completion
+      review: Single and repeated visits, Git markers, cancellation and observed replacement are covered.
+        The pre-replay check and reopen are separate operations.
+acceptance:
+- '[directory_worker] MUST After worker materialization guard setup, execute directory tasks through Hunter
+  DirectoryWorker. Publish Listed before measurement and send a returned cancelled/partial Measured result.
+  On receiver rejection stop before further measurement or another task. Keep marker/prefetch interpretation
+  and opt-in timers in the host adapter. Hunter owns requested batch acquisition/lookup; guarded preparation
+  policy, portable fallback effects and error decoration stay in the host measurement module. Guard setup
+  failure still sends SetupFailed; panic/queue closure and terminal publication retain their enclosing
+  scope obligations.'
+- '[directory_listing] MUST Open the directory through guarded Probes and collect entries/errors via Hunter
+  collect_directory_event_pages. Invoke local observe_legacy_marker per successful entry before storing
+  it, without delaying marker I/O until after enumeration. Regular recognized files and intentional symlink-marker
+  following retain their prior bit/error behavior. Retain child/context on observer error; disabled legacy
+  policy performs no marker probes. Preserve visitor order/stop/outcome semantics and invoke the test
+  post-list hook after all outcomes except OpenFailed.'
+- '[paged_directories] MUST Keep the single listing path when the directory fits. On rollover retain legacy
+  and physical Git marker facts across pages. Classify the directory once after the first visit. Only
+  for Traverse reopen through the same guarded backend and route children of that second visit once, in
+  pages of at most 512 entries. Preserve admission checks, errors, partial results and cancellation. Reconcile
+  selected files immediately with page-local indices. Only the original task owns directory bytes, completion
+  and any promised worker response. A fresh visit can observe filesystem changes. A portable metadata
+  check before reopening rejects observed replacement links but provides no atomic pathname guarantee.'

@@ -1,0 +1,171 @@
+id: BH-SPEC-0004
+title: Current scanner mechanics
+kind: spec
+created_at: '2026-12-26T04:14:00Z'
+updated_at: '2026-12-26T04:34:17Z'
+status: outlined
+depends_on: []
+refines: []
+allowed_paths:
+- specs/nodes/BH-SPEC-0004.yaml
+specification:
+  origin: specpm_projection
+  boundary: buildhunter.current.scan
+  source: specs/current-scan.spec.yaml
+  source_sha256: abed08f2b2e2936c0a926f736783581785b41cddcd979df305c3787915994707
+  draft_version: 0.1.0-draft.25
+  scope_type: legacy
+  intent: Observe policy-selected filesystem roots with streaming sizes, warnings, cancellation and optional
+    process accounting.
+  excludes:
+  - Full generic Hunter scanner recursion/worker/lifecycle extraction.
+  - Constant whole-scan memory or race-free filesystem snapshots.
+  - Contents search or deletion.
+  optional_providers: []
+  external_capabilities:
+  - id: platform.filesystem.metadata
+    optional: false
+    summary: The host supplies filesystem enumeration and metadata with its effective permissions.
+  - id: hunter.fs.portable
+    optional: false
+    summary: Exact vendored std-only upstream directory iteration and metadata-byte primitives; host owns
+      open/guards/recursion.
+  - id: hunter.fs.work
+    optional: false
+    summary: Generic task queue/shutdown/scoped launch; host supplies coordinator guard, workers, platform
+      setup and result accounting.
+  - id: hunter.fs.directory_tasks
+    optional: false
+    summary: Opaque task/listing/result types and aligned measurement plans; the worker helper publishes
+      Listed first, host provides guarded backends and applies final policy.
+  - id: hunter.fs.child_traversal
+    optional: false
+    summary: Ordered host-selected directory requests and indexed leaf observations; host owns cloud/stop
+      effects, scheduling, ancestry and status.
+  - id: hunter.fs.task_ledger
+    optional: false
+    summary: Non-reused IDs, opaque listing/deferred state and expected-response accounting; host owns
+      protocol order, queues, join and final status.
+  - id: hunter.fs.subtree_progress
+    optional: false
+    summary: Saturating byte totals, partial/root/pending progress and one-shot completions; host routes
+      contributions, checks readiness and orders final events.
+  - id: hunter.fs.scan_execution
+    optional: false
+    summary: Serial result waiting/checkpoints and receipt-before-stop dispatch; host owns setup, interpretation,
+      finalization and worker join.
+  - id: hunter.fs.backend
+    optional: false
+    summary: Native path metadata/listing seam and one-call root observation; host retains admission,
+      guarded probes, bulk and marker-following policy.
+  - id: hunter.fs.directory_worker
+    optional: false
+    summary: Shared synchronous worker protocol publishes listing before measurement; host retains guarded
+      listing/prefetch/backend/timing callbacks and actual scope lifetime.
+  - id: hunter.fs.directory_listing
+    optional: false
+    summary: Owned listing/error collection plus visit outcome with an opaque synchronous entry observer;
+      host owns marker context and post-list hooks.
+  - id: hunter.fs.measurement_backend
+    optional: false
+    summary: Typed directory/prepared-file backend and shared slot loop; native/bulk policy, guards, errors,
+      timers and status stay host-owned.
+  - id: hunter.fs.scoped_session
+    optional: false
+    summary: Helper startup, scoped worker launch, caller-thread coordinator and stop/close-before-join
+      fence; host retains admission, QoS and terminal policy.
+  - id: hunter.fs.root_admission
+    optional: false
+    summary: Opaque host preflight before one root observation; host interprets skip/error and chooses
+      scheduling/finalization.
+  - id: hunter.fs.scan_engine
+    optional: false
+    summary: Compose root/task execution, serial child routing and deferred selected metadata around the
+      product host.
+  - id: hunter.fs.entry_processing
+    optional: false
+    summary: Serial child routing and selected root/worker/fallback metadata reconciliation around product
+      callbacks.
+  - id: hunter.fs.traversal_coordinator
+    optional: false
+    summary: Owned root admission and task/response ledger around opaque caller-thread product handler.
+  - id: hunter.fs.scan_assembly
+    optional: false
+    summary: Compose owned queue and single-use launch inside guarded backend lifetime.
+  - id: hunter.fs.backend_lifetime
+    optional: false
+    summary: Same-thread guard/backend construction and reverse cleanup; Hunter owns Darwin thread-policy
+      RAII, host owns placement/status.
+  - id: hunter.fs.darwin_bulk_metadata
+    optional: true
+    summary: Opt-in macOS batch acquisition/checked decoder; host holds the worker guard.
+  - id: hunter.fs.prepared_directory_sizes
+    optional: false
+    summary: Pure owned per-name result/error consumption and missing/Unsupported decision.
+  - id: hunter.platform.requested_qos
+    optional: false
+    summary: Explicit best-effort requested QoS capture/apply; host chooses calling thread and worker/helper
+      placement.
+  - id: hunter.platform.process_resources
+    optional: false
+    summary: Independent optional current-process cumulative CPU nanoseconds and resident bytes; host
+      computes deltas/rates.
+  missing_direct_support:
+  - scoped_acquisition
+  - startup_disk_aliases
+  review:
+    scan_lifetime:
+      source:
+      - src/lib.rs::scan_with_policy
+      - src/scan_session.rs::run_detailed
+      - vendor/hunter-fs-core/src/session.rs::run_scoped_workers
+      tests:
+      - app::tests::directories_are_listed_off_the_calling_thread_and_callbacks_stay_on_it
+      - app::tests::callback_unwind_closes_scoped_workers_and_allows_a_followup_scan
+      - core::engine::tests::session_runs_engine_on_caller_and_joins_before_outer_finalization
+      review: Caller affinity, coordinator serialization and unwind join exercised. No exhaustive interleaving
+        proof.
+    terminal:
+      source:
+      - src/scan_session.rs::run_detailed
+      - src/scan_session.rs::failed_start
+      - src/lib.rs::io_error
+      tests:
+      - app::migration_parity::golden_lifecycle_preserves_status_partial_and_terminal_order
+      - app::tests::real_errors_still_make_a_changing_scan_incomplete
+      - app::tests::renamed_file_is_reported_as_changed_without_counting_its_new_name_twice
+      - app::tests::cancellation_emits_a_partial_completion_and_terminal_state
+      - app::scan_session::tests::failed_admission_warns_then_finishes_without_starting_work
+      review: Covers churn, I/O, cancellation and setup failure. Source establishes precedence when multiple
+        conditions coincide.
+  claim_owners:
+    scan_lifetime: BH-SPEC-0004
+    terminal: BH-SPEC-0004
+    backend_lifetime: BH-SPEC-0201
+    cloud_guard: BH-SPEC-0201
+    scoped_session: BH-SPEC-0201
+    session_assembly: BH-SPEC-0201
+    root_admission: BH-SPEC-0202
+    root_backend: BH-SPEC-0202
+    managed_locations: BH-SPEC-0202
+    startup_disk_aliases: BH-SPEC-0202
+    scoped_acquisition: BH-SPEC-0203
+    symlink_scope: BH-SPEC-0203
+    directory_worker: BH-SPEC-0204
+    directory_listing: BH-SPEC-0204
+    paged_directories: BH-SPEC-0204
+    sizes: BH-SPEC-0205
+    measurement_backend: BH-SPEC-0205
+    entry_processing: BH-SPEC-0205
+    result_execution: BH-SPEC-0206
+    traversal_coordinator: BH-SPEC-0206
+    scan_engine: BH-SPEC-0206
+    memory_scope: BH-SPEC-0207
+    process_platform_assembly: BH-SPEC-0207
+    git_inventory: BH-SPEC-0208
+acceptance:
+- '[scan_lifetime] MUST For this existing entrypoint, run workers within the scan call and finish them
+  before returning; policy and emit execute serially on the coordinator, not concurrently on workers.'
+- '[terminal] MUST Map failure, cancellation, I/O errors and observed disappearance to Failed, Cancelled,
+  Incomplete and CompletedWithChanges respectively; CompletedWithChanges can retain partial sizes and
+  notices.'

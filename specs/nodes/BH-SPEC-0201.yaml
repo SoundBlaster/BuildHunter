@@ -1,0 +1,97 @@
+id: BH-SPEC-0201
+title: Guarded scanner startup, shutdown and unwind
+kind: spec
+created_at: '2026-12-26T04:30:00Z'
+updated_at: '2026-12-26T04:30:00Z'
+status: outlined
+refines:
+- BH-SPEC-0004
+depends_on: []
+allowed_paths:
+- specs/nodes/BH-SPEC-0201.yaml
+specification:
+  origin: scanner_slice
+  boundary: buildhunter.current.scan
+  owner: SharedRuntime/Scanner/ScanSession
+  review:
+    backend_lifetime:
+      source:
+      - src/lib.rs::run_worker_with_guard
+      - vendor/hunter-fs-core/src/lifetime.rs::with_guarded_backend
+      - src/scan_session.rs::run_detailed
+      tests:
+      - core::lifetime::tests::guard_then_backend_then_body_with_reverse_cleanup_and_non_send_result
+      - core::lifetime::tests::body_panic_or_backend_drop_panic_still_release_guard_on_same_thread
+      - app::tests::worker_guard_failure_publishes_setup_error_without_backend_work
+      - app::tests::worker_backend_panic_releases_same_thread_guard
+      review: Tests observe setup rejection, cleanup order and same-thread unwind. Abort and forced termination
+        are outside this contract.
+    cloud_guard:
+      source:
+      - src/scan_session.rs::failed_start
+      - src/lib.rs::run_worker
+      - src/materialization.rs::describe_error
+      tests:
+      - app::materialization::tests::every_filesystem_probe_has_downloads_disabled
+      - app::materialization::tests::scan_protects_coordinator_and_restores_it_after_cancel
+      - app::materialization::tests::scan_restores_coordinator_after_callback_panics
+      - app::tests::worker_guard_failure_publishes_setup_error_without_backend_work
+      review: macOS guard probes cover normal work, cancellation and unwind. Coordinator failure mapping
+        inspected in source. No live provider downloads tested.
+    scoped_session:
+      source:
+      - src/scan_session.rs::run_detailed
+      - vendor/hunter-fs-core/src/assembly.rs::with_scan_session_schedule
+      - vendor/hunter-fs-core/src/session.rs::run_scoped_workers
+      tests:
+      - core::assembly::tests::joins_before_host_finalization_and_releases_backend_before_guard
+      - core::assembly::tests::coordinator_unwind_releases_receiver_then_joins_before_outer_cleanup
+      - app::scan_session::tests::final_profile_is_drained_before_one_caller_thread_terminal_event
+      - app::scan_session::tests::failed_admission_warns_then_finishes_without_starting_work
+      - app::tests::callback_unwind_closes_scoped_workers_and_allows_a_followup_scan
+      review: Admission, final profile, unwind and join exercised. Rust ownership enforces single use
+        of the session token.
+    session_assembly:
+      source:
+      - src/scan_session.rs::run_detailed
+      - vendor/hunter-fs-core/src/launch.rs::run_engine
+      - src/lib.rs::run_worker
+      tests:
+      - core::engine::tests::launch_collects_host_and_drops_receiver_before_helpers_stop_and_join
+      - core::engine::tests::launch_collect_panic_joins_before_outer_backend_and_guard_drop
+      - core::engine::tests::launch_factory_panic_releases_receiver_before_queue_closure_and_join
+      - app::tests::worker_probe_panic_propagates_without_stranding_scanner
+      review: Generic tests cover receiver drop and factory/collection panic. Host code places publication
+        after join.
+acceptance:
+- '[backend_lifetime] MUST Run coordinator and each worker through Hunter with_guarded_backend. Enter
+  Hunter NonMaterializingIoGuard before backend preparation; retain it through body completion and owned
+  backend drop. Coordinator body includes sampler/worker join, final profiles and Finished. Worker body
+  owns WorkerAdapter through the directory-worker loop; prepared measurement state drops before the adapter/guard.
+  Guard failure maps to existing Warning/Finished(Failed) or SetupFailed paths. Actual backend factories
+  are infallible borrowed Probes or WorkerAdapter assembly; generic backend-setup errors are uninhabited
+  in this integration. Cloud path policy and dataless error decoration stay product-owned. The public
+  guard alias is source-compatible. Restoration remains best effort on ordinary unwind, not abort.'
+- '[cloud_guard] MUST Enter the macOS non-materialization guard before traversal and on workers; guard
+  setup failure ends the scan with Failed. Other OS/providers do not acquire a universal no-download guarantee.'
+- '[scoped_session] MUST Product scan_session::run selects the guard/backend constructors and owns profile/QoS
+  setup, host construction, final status and event/report publication. Hunter with_scan_session_schedule
+  owns guarded backend lifetime, the empty shared queue and capped worker-count selection. Its non-cloneable
+  ScanSession token is consumed once to launch scoped work; root admission stays inside the guarded caller
+  coordinator. Hunter starts host sampler helpers, launches workers, invokes coordinator on caller thread,
+  drops helper-stop guard, closes queue and joins before returning. Move receiver into coordinator and
+  release unread responses before return/unwind joins. Worker SetupFailed still passes through the existing
+  host result pump. Admission failure emits Warning then Finished(Failed) without starting work; successful
+  scoped completion drains final profiles before one Finished. Callback or worker panic unwinds without
+  product Finished. Keep guards through join.'
+- '[session_assembly] MUST Delegate guard/backend scope, queue construction and capped parallelism to
+  with_scan_session_schedule and consume ScanSession::run_engine once. Allocate bounded ScanChannel at
+  the existing point before profile/QoS capture and clone the worker producer before launch. EngineLaunch
+  passes guarded Probes, raw root, cloud preflight and idle interval. Hunter drops the original producer
+  before caller-thread ArtifactHandler construction and begin_profile, invokes ScanEngine and releases
+  unread receiver before collect. Product collect extracts report inputs and releases progress before
+  helper stop/queue closure/join, matching the original lifetime. Factory/engine panic skips collect;
+  collection panic still joins before outer backend/guard release. Worker panic may surface after collection
+  at join, so keep final Profile/Finished after actual join. Root admission policy, worker/helper effects/QoS,
+  byte/profile/status mapping and final event/report publication remain local; no extra stop probe, I/O
+  or thread.'

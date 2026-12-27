@@ -1,0 +1,65 @@
+id: BH-SPEC-0016
+title: Pure plugin policy adapter and basic client profiles
+kind: spec
+created_at: '2026-12-26T04:14:00Z'
+updated_at: '2026-12-26T04:14:00Z'
+status: outlined
+depends_on: []
+refines: []
+allowed_paths:
+- specs/nodes/BH-SPEC-0016.yaml
+specification:
+  origin: specpm_projection
+  boundary: buildhunter.plugin.policy
+  source: specs/plugin-policy.spec.yaml
+  source_sha256: 84684bb52af8dd6494e23b872e56b3c0af695b70d0fdb14c62dc9614411a6055
+  draft_version: 0.1.0-draft.4
+  scope_type: legacy
+  intent: Validate BuildHunter plugin semantics and classify supplied facts with exclusions and explicit
+    conflict/unknown outcomes.
+  excludes:
+  - Filesystem traversal/probes, platform no-follow enforcement, filesystem scanner integration (owned
+    by buildhunter.plugin.scanner), current CLI/GUI/FFI wiring, measurement, pruning, Store delivery,
+    default-client cutover and end-to-end performance claims.
+  optional_providers: []
+  external_capabilities:
+  - id: rifle.catalog.validate
+    optional: false
+    summary: Validate generic packages and full-document identities through pinned Rifle af35dedf.
+  - id: rifle.program.evaluate
+    optional: false
+    summary: Compile enabled pure programs and evaluate typed observations. Required only when this opt-in
+      boundary is used.
+  missing_direct_support: []
+acceptance:
+- '[closed_validation] MUST Reject unknown plugin fields/formats, unsafe marker components, mismatched
+  facts/bindings, unknown types/kinds, missing/repeated rule references and duplicate target IDs before
+  exclusions.'
+- '[trusted_origin] MUST Origin is host-supplied; reserved swift/rust/python namespaces require Builtin
+  and the corresponding org.buildhunter package owner. JSON cannot self-authorize origin.'
+- '[effective_snapshot] MUST Freeze full package identity and exclusions; compile only enabled rules with
+  their used facts/bindings. Preserve unknown well-formed exclusion IDs and disabled target descriptors;
+  disabled-only probes must disappear.'
+- '[classification] MUST Use three-valued OR within one target; multiple true targets are Ambiguous, zero/one
+  true plus unknown is Indeterminate. Sort IDs and relevant package-qualified unavailable facts; no measurement
+  or pruning decisions.'
+- '[indexed_dispatch] MUST Index only necessary positive name conditions. Negation and unconstrained alternatives
+  retain fallback evaluation; unavailable names retain every possible target. Evaluate enabled target
+  plans through Rifle and request only candidate-relevant marker bindings; exclusions and unknown outcomes
+  remain explicit.'
+- '[fact_boundary] MUST Consume typed observations only. Missing required marker is an error; inaccessible/invalid-name
+  facts and unavailable relative paths remain unknown. Own markers are false for non-directories in exact-kind
+  classification. The separate symlink projection considers necessary matching names or explicit symlink-kind
+  comparisons; explicit comparisons use the actual entry kind, while target kind and own markers remain
+  unknown. The host supplies a selected-root-relative node.relative_path and owns filesystem acquisition,
+  scope and no-follow enforcement.'
+- '[budgets] MUST Validate complete catalogs before exclusions and enforce Rifle budgets plus 2048 target
+  IDs and 512 unique declared scope/match/name markers. No whole-process RSS or throughput guarantee.'
+- '[suffix_marker] MUST Accept a typed marker.suffix binding for a literal ASCII filename suffix beginning
+  with a dot, with own or parent scope. A matching entry requires a nonempty filename prefix and is case-sensitive.
+  Expose suffix and exact markers as distinct deduplicated probes; the policy consumes host observations
+  without doing filesystem I/O.'
+- '[opt_in] MUST Keep the pure policy separately testable and free of filesystem acquisition. The host
+  now depends on this runtime, with vendored source replacement preserving fresh-cache offline builds;
+  default CLI/GUI decisions use it through scan_client. Versioned catalog event ABI is separate from the
+  retained numeric scan APIs.'

@@ -309,7 +309,20 @@ final class RustScanBridgeContext: @unchecked Sendable {
         self.rootPathIsExact = rootPathIsExact
     }
 
-    func yield(_ event: ScanEvent) {
+#if DEBUG
+    // Per-context test seam. Only the terminal argument can be substituted, after the
+    // real bridge decision. The callback must offer it synchronously on this thread.
+    typealias TerminalProbe = @Sendable (ScanTerminalResult, ScanEvent, (ScanEvent) -> Bool) -> Void
+    private var terminalProbe: TerminalProbe?
+
+    convenience init(generation: UInt64, channel: ScanEventChannel, terminalProbe: @escaping TerminalProbe) {
+        self.init(generation: generation, channel: channel)
+        self.terminalProbe = terminalProbe
+    }
+#endif
+
+    @discardableResult
+    func yield(_ event: ScanEvent) -> Bool {
         channel.send(event)
     }
 
@@ -497,8 +510,15 @@ final class RustScanBridgeContext: @unchecked Sendable {
             default: .failed("The Rust scanner returned an unknown status \(status).")
             }
         }
-        yield(.finished(generation: generation, result: result))
-        channel.finish()
+        defer { channel.finish() }
+        let event = ScanEvent.finished(generation: generation, result: result)
+#if DEBUG
+        if let terminalProbe {
+            terminalProbe(result, event, yield)
+            return
+        }
+#endif
+        yield(event)
     }
 }
 

@@ -1,0 +1,59 @@
+id: BH-SPEC-0207
+title: Scan retention and process telemetry
+kind: spec
+created_at: '2026-12-26T04:30:00Z'
+updated_at: '2026-12-26T04:30:00Z'
+status: outlined
+refines:
+- BH-SPEC-0201
+depends_on: []
+allowed_paths:
+- specs/nodes/BH-SPEC-0207.yaml
+specification:
+  origin: scanner_slice
+  boundary: buildhunter.current.scan
+  owner: SharedRuntime/Scanner/ScanResources
+  review:
+    memory_scope:
+      source:
+      - src/scan_budget.rs::admit
+      - src/scan_budget.rs::effective
+      - src/scan_session.rs::run_detailed
+      - src/profile.rs::record
+      - vendor/hunter-fs-core/src/ledger.rs::take_listing
+      tests:
+      - app::scan_budget::growth_checks_each_threshold_and_retries_once_per_step
+      - app::resource_tests::finding_count_and_payload_limits_preserve_prefix_and_terminal_order
+      - app::resource_tests::a_stalled_consumer_has_bounded_profile_backlog_and_an_explicit_loss_notice
+      - core::ledger::tests::completed_listing_storage_tracks_concurrency_not_visited_count
+      - core::launch::tests::bounded_channel_rejects_an_extra_queued_message_and_drop_releases_producer
+      - app::resource_tests::cancellation_while_bounded_producers_are_busy_finishes_and_joins
+      review: Checks growth thresholds, payload, channel, ledger and sample bounds. UI copies and total
+        process RSS are separate concerns.
+    process_platform_assembly:
+      source:
+      - src/scan_session.rs::run_detailed
+      - src/profile.rs::record
+      - src/resources.rs::record
+      - vendor/hunter-fs-core/src/thread_qos.rs::capture
+      - vendor/hunter-fs-core/src/process_resources.rs::read
+      tests:
+      - core::thread_qos::tests::propagates_user_initiated_class_and_relative_priority
+      - core::process_resources::tests::current_process_has_resident_memory_and_monotonic_cpu_accounting
+      - app::resources::tests::unavailable_readings_are_gaps_and_not_zeroes
+      - app::resources::tests::decreasing_cpu_counters_are_unavailable_not_an_underflow
+      - app::resources::tests::cpu_is_not_clamped_to_one_core_and_ram_is_time_weighted
+      - app::scan_session::tests::final_profile_is_drained_before_one_caller_thread_terminal_event
+      review: Hunter platform and host aggregation tested separately. Capture and worker/helper call order
+        inspected in source. No scheduler latency guarantee.
+acceptance:
+- '[memory_scope] MUST Apply buildhunter.scan.resources per-scan retention/admission limits. Completed
+  ledger slots release immediately, worker responses and profile pending samples are bounded. Do not infer
+  a whole-process RSS ceiling from estimated payload quotas; consumer report copies, opaque allocations
+  and multiple consumers/windows require separate accounting.'
+- '[process_platform_assembly] MUST Capture requested QoS at the existing coordinator setup point and
+  apply it on workers and the optional sampler before their bodies. Ignore platform set failures as before.
+  Read current-process CPU baseline during profile construction and CPU/RSS on samples through Hunter.
+  BuildHunter owns interval, deltas, decreasing-counter handling, averages/peaks, profile ABI and presentation.
+  Missing counters remain unavailable independently. No automatic scheduling or sampling is introduced
+  by Hunter, and process totals do not become per-scan attribution.'

@@ -1,0 +1,123 @@
+id: BH-SPEC-0182
+title: Preserve the Swift bridge terminal decision through window delivery
+kind: spec
+created_at: '2026-12-27T07:24:00Z'
+updated_at: '2026-12-27T07:24:00Z'
+status: specified
+gate_state: none
+refines:
+- BH-SPEC-0006
+depends_on:
+- BH-SPEC-0006
+- BH-SPEC-0007
+allowed_paths:
+- specs/nodes/BH-SPEC-0182.yaml
+specification:
+  origin: recovered
+  claim: buildhunter.current.bridge#invalid_utf8
+  context:
+  - buildhunter.current.bridge#backpressure
+  - buildhunter.current.application#generation
+  observed_at: 1ba0472ac60ec2144d289a97dfe899593125d75e
+  parent_criterion:
+    node: BH-SPEC-0006
+    revision: 1ba0472ac60ec2144d289a97dfe899593125d75e
+    sha256: 17d5cdd7458c028dd03fbe5382768cb704180568da2d664bf0ae64e10767aad5
+    pointer: /acceptance/7
+    selector: MigrationParityTests/invalidUTF8Baseline()
+  owner: RustSwiftBridge / EventChannel / WindowSession
+  references:
+  - specs/current-bridge.spec.yaml
+  - specs/hypercode/current.hcs
+  - macos/Sources/BuildHunter/Scanning/RustScanEventSource.swift
+  - macos/Sources/BuildHunter/Scanning/WindowScanModel.swift
+  - macos/Tests/BuildHunterTests/MigrationParityTests.swift
+  - macos/Tests/BuildHunterTests/TerminalDeliveryTests.swift
+  - macos/Tests/BuildHunterUITests/BuildHunterUITests.swift
+  verification_limit: Local terminal delivery pilot. Raw bytes, Finder and Copy Path, and rendering a
+    particular report are separate obligations.
+  test_bindings:
+  - scenario: BH-TERMINAL-LOSS
+    selector: TerminalDeliveryTests/invalidUTF8Delivery(status:)
+    arguments:
+    - 0
+    - 4
+  - scenario: BH-TERMINAL-CLEAN
+    selector: TerminalDeliveryTests/cleanDelivery()
+  - scenario: BH-TERMINAL-MASKED
+    selector: TerminalDeliveryTests/hiddenSubstitution(status:)
+    arguments:
+    - 0
+    - 4
+  - scenario: BH-TERMINAL-VISIBLE
+    selector: TerminalDeliveryTests/visibleSubstitution(status:)
+    arguments:
+    - 0
+    - 4
+  - scenario: BH-TERMINAL-CLOSED
+    selector: TerminalDeliveryTests/closedChannel()
+  - scenario: BH-TERMINAL-DISCARD
+    selector: TerminalDeliveryTests/abandonedStream()
+  - scenario: BH-TERMINAL-STALE
+    selector: TerminalDeliveryTests/staleStream()
+  - scenario: BH-TERMINAL-GUARD
+    selector: TerminalDeliveryTests/staleApply()
+  bdd_scenarios:
+  - id: BH-TERMINAL-LOSS
+    scenario: Lossy path and real delivery
+    steps:
+    - Given a lossy path discovery and a fully measured row in the current generation
+    - When Rust reports 0 or 4 and the channel drains
+    - Then the bridge chooses failed, the channel accepts failed and the model applies failed as incomplete
+  - id: BH-TERMINAL-CLEAN
+    scenario: Exact path and clean delivery
+    steps:
+    - Given a fully measured row without warnings
+    - When Rust reports 0 or 4
+    - Then the corresponding success reaches the model and the phase is completed
+  - id: BH-TERMINAL-MASKED
+    scenario: Warning masks a replaced terminal
+    steps:
+    - Given a real bridge failure and the original warning
+    - When only the terminal argument becomes completed
+    - Then the choice and argument differ even though the phase is incomplete
+  - id: BH-TERMINAL-VISIBLE
+    scenario: Replacement changes the outcome
+    steps:
+    - Given the same failure and warning
+    - When only the terminal argument becomes completedWithChanges
+    - Then the mismatch is detected and the model reaches completed
+  - id: BH-TERMINAL-CLOSED
+    scenario: Closed channel rejects send
+    steps:
+    - Given a closed channel
+    - When the bridge offers failed
+    - Then the send returns false and apply receives no terminal
+  - id: BH-TERMINAL-DISCARD
+    scenario: An accepted event can be lost
+    steps:
+    - Given a buffered terminal accepted by send
+    - When the channel closes before the consumer runs
+    - Then the model receives no terminal and falls back to incomplete
+  - id: BH-TERMINAL-STALE
+    scenario: Old generation on the stream
+    steps:
+    - Given a stream carrying an earlier generation
+    - When the model consumes that stream
+    - Then no old terminal reaches apply
+  - id: BH-TERMINAL-GUARD
+    scenario: Old generation at the reducer
+    steps:
+    - Given a replacement report in the same window
+    - When an old terminal enters apply directly
+    - Then the input is observed, the guard rejects it and the new scan can still finish
+acceptance:
+- A lossy discovery warning changes Rust status 0 or 4 into failed. Offer that value once and apply it
+  to the active scanning report as incomplete. With an exact path, preserve completed and completedWithChanges
+  respectively.
+- Detect a different terminal argument independently of the window phase, preserving the original warning.
+  A substituted completed can mask the difference. A substituted completedWithChanges can report false
+  success.
+- Distinguish a rejected send, an accepted event discarded before reading, a stale stream and rejection
+  inside apply. Only an observed reduction counts as applied. Scope observations to the window, report
+  and generation.

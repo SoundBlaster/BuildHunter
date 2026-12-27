@@ -1,0 +1,51 @@
+id: BH-SPEC-0012
+title: BuildHunter target assembly
+kind: spec
+created_at: '2026-12-26T04:14:00Z'
+updated_at: '2026-12-26T04:14:00Z'
+status: outlined
+depends_on:
+- BH-SPEC-0010
+- BH-SPEC-0011
+refines: []
+allowed_paths:
+- specs/nodes/BH-SPEC-0012.yaml
+specification:
+  origin: specpm_projection
+  boundary: buildhunter.design.product
+  source: specs/buildhunter-design.spec.yaml
+  source_sha256: aff3c9e450de75f8773725309465e3af0cd96448805cdde5e14b10701ed18737
+  draft_version: 0.1.0-draft.3
+  scope_type: target
+  intent: Compose Hunter and Rifle into an artifact-focused public CLI/macOS product and a paid Store
+    bundle with optional Arsenal data.
+  excludes:
+  - Universal-search product, index, LLM and separate paid GUI fork.
+  - Private repository creation or code extraction in this pass.
+  optional_providers:
+  - BH-SPEC-0013
+  external_capabilities: []
+  missing_direct_support: []
+acceptance:
+- '[assembly_owner] MUST BuildHunter owns the Hunter/Rifle adapter, artifact vocabulary, matching-to-measurement
+  routing and API/FFI compatibility. Hunter and Rifle do not own each other.'
+- '[policy_owner] MUST Keep SpecificationCore application policy over typed facts and immutable settings;
+  compile an appropriate scan plan rather than reintroducing mandatory per-entry Swift round trips.'
+- '[migration_parity] MUST Preserve stable filter IDs and existing client behavior until explicit approval
+  changes it. Test nested roots, environment/kind differences, invalid paths, disappearance, cancellation
+  and cloud skips.'
+- '[edition] MUST Public build works with basic plugins without private credentials. Store composition
+  pins public modules and Arsenal and fails on a missing required catalog; it ships the same GUI/engine
+  code. User-file template authoring/use remains free in both editions; buying Arsenal is distinct from
+  creating one''s own rules.'
+- '[product_scope] MUST No index, LLM, universal query UI, executable plugin loading or deletion is added
+  by this modularization.'
+- '[store_delivery] MUST Arsenal bundles with the app and updates through Store. StoreDistribution is
+  folded here; its repository is BuildHunterMAS and the exact pipeline remains unimplemented, and Store
+  approval is not guaranteed.'
+- '[plugin_adapter] MUST The proposed plugin wrapper owns fact bindings and target mapping. Freeze catalog
+  and exclusions for each scan; excluded targets must not cause probes solely for their rules. No filesystem
+  effects belong to Rifle. Artifact ancestry is host policy, not a v1 plugin fact binding.'
+- '[match_conflicts] MUST For the proposed v1 contract, never choose a winner by load order: multiple
+  true targets are ambiguous; one true plus unknown is indeterminate. Preserve diagnostics and descendant
+  traversal; approval and legacy parity remain pending.'

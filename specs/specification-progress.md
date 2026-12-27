@@ -1,5 +1,79 @@
 # BuildHunter — architecture and specification progress
 
+## [Terminal delivery trial](speclink/terminal/README.md) — 2026-12-27
+
+[0182](nodes/BH-SPEC-0182.yaml) narrows the terminal consequence of
+`buildhunter.current.bridge#invalid_utf8`. The borrowed-event fixture, linked
+send observations and independent reducer checks cover three criteria and eight
+scenarios. The parent is pinned by Git revision, node SHA-256 and JSON Pointer.
+The active report rule belongs to `buildhunter.current.application#generation`.
+Queue acceptance and stream termination also involve `buildhunter.current.bridge#backpressure`.
+
+**Refreshed source** The updated parent is `1ba0472ac60ec2144d289a97dfe899593125d75e`.
+Its criterion bytes and migration selector match the earlier tree. All three
+leaf pointers, eight BDD scenarios and mappings retain their text. The more
+precise Swift selector includes the status argument label. A fresh run of
+the two terminal suites passed 11 tests, including migration controls.
+
+**Source snapshot** `7a90f57e375afd097ca96a59cb299f02065a3840` binds the Swift bridge, reducer and
+baseline, terminal and UI tests in the leaf references. The changed Debug
+observers fold into the current GUI RustSwiftBridge, EventChannel and
+WindowSession roles. The recorder and fault injection belong to the test bundle.
+The GUI reduction rules, CLI, draft claim text and public/store composition
+retain their prior roles. Earlier receipts predate this instrumentation.
+The scanner inventory stays at 24 criteria in nine nodes. The whole graph now
+contains 28 nodes and 148 criteria.
+
+**Original trial** at `4bc864e32090135da8c23ede14fe5773244a97f7` with its earlier Swift snapshot
+`0e57f983fafabfb3d20a68c37b80699ea3bf2d29` used the same five referenced Swift files byte for byte.
+Xcode 27.1 passed 200 unit tests with zero skips,
+one independent UI test and an unsigned Release build. Status 0 and 4 both
+exposed the hidden and visible substitutions. SpecLink Host at the SwiftPM
+pin ran `generate-trial` and `verify-trial` with the native BDD reader from
+SpecGraph `a7531de82c0fd30160fd0c08c6c3cb76497c21b1`. The [replay](../scripts/verify_terminal_delivery.py)
+matched all eight selectors and the migration control in the unit xcresult.
+An edited scenario, renamed mapping, shifted parent index, UI-only bundle,
+skipped case, missing status 4 and duplicate argument each failed replay on test copies.
+The signed UI assertion uses the incomplete mock. The trial remains specified
+and requires human review.
+
+SpecGraph YAML lint, both claim impacts, historical replay and 97 distinct
+linked scanner checks passed. SpecPM 0.2.0 validation with `make specpm-validate`
+reported 0 errors and 4 baseline platform warnings. Hypercode parsed both maps
+and validated current CLI/GUI and target public/store profiles with the
+[standard commands](hypercode/README.md). Snapshot identities (SHA-256)
+
+```text
+f4bf0580c5bd7c04acada5313084e87ded9fb5d443be77afff0174eedc06c59e  specs/hypercode/current.hc
+5a18b5978d57ad4e50447c923411ce875d8dad2184057c3b37552aad52244edf  specs/hypercode/current.hcs
+bc3acb341000361d0eb2836fd4740e93575b02e15d33235de8f1a4708b8267b9  specs/hypercode/target.hc
+5e46fa6a02346a3f7fb821b12c218d81d3d556281bba33bca31c949254b5db21  specs/hypercode/target.hcs
+63f7df72b0a8751ffa96eafe48330079254ad2aa50f8985a0fa7e96a89e8c07b  specs/current-bridge.spec.yaml
+b75af82282e5f7ae21803cc44f4d23a9e06e94c7640f8ce2f4a3ea045c0a37d1  specs/current-application.spec.yaml
+```
+
+## [Scanner decomposition and evidence](scanner-review.md) — 2026-12-26
+
+The current scan draft now projects its 24 constraints to BH-SPEC-0004 and
+eight refinements. SpecGraph review links close the project-side trace gaps for
+scoped acquisition and startup disk aliases. The SpecPM draft text and its
+evidence declarations retain their original identity. Tests exercise scoped
+type replacement and the Git marker limit. Current scanner ownership,
+admission policy and target composition are stable across both client roles.
+See the [scanner review](scanner-review.md) for the replay, limitations and
+input digests and the [map hashes](specgraph-pilot.md#validation-record).
+
+## [SpecGraph product workspace pilot](specgraph-pilot.md) — 2026-12-26
+
+Recovered at `800d6a139e96449611758bc0bcb8cdf6751a7377`.
+The 17 draft boundaries keep their SpecPM IDs and source authority. Read-only
+impact analysis follows capability providers. The startup disk refinement
+adds test anchors to the current traversal claim. Git visibility is a proposed
+measurement under the existing inventory, client and resource boundaries.
+Runtime ownership, profiles, effects and both Hypercode maps still describe
+the same system. Current and target map identities are recorded in the
+[pilot review](specgraph-pilot.md#validation-record).
+
 ## MCP Swift SDK 1.0.0 through Screener — 2026-12-27
 
 Base `800d6a139e96449611758bc0bcb8cdf6751a7377`. [Screener #25](https://github.com/SoundBlaster/Screener/pull/25)

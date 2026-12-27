@@ -1,0 +1,80 @@
+{
+  "profile": "specgraph_trial_v1",
+  "pointers": [
+    {
+      "id": "lossy-terminal",
+      "pointer": "/acceptance/0",
+      "scenarios": [
+        "BH-TERMINAL-LOSS",
+        "BH-TERMINAL-CLEAN"
+      ]
+    },
+    {
+      "id": "terminal-integrity",
+      "pointer": "/acceptance/1",
+      "scenarios": [
+        "BH-TERMINAL-MASKED",
+        "BH-TERMINAL-VISIBLE"
+      ]
+    },
+    {
+      "id": "terminal-delivery",
+      "pointer": "/acceptance/2",
+      "scenarios": [
+        "BH-TERMINAL-CLOSED",
+        "BH-TERMINAL-DISCARD",
+        "BH-TERMINAL-STALE",
+        "BH-TERMINAL-GUARD"
+      ]
+    }
+  ],
+  "namespace": "BridgeSpec",
+  "element": "terminal-delivery",
+  "site": {
+    "name": "finish",
+    "code": 11
+  },
+  "obligations": [
+    {
+      "name": "invalidUTF8Delivery",
+      "code": 21,
+      "criterion": "lossy-terminal"
+    },
+    {
+      "name": "cleanDelivery",
+      "code": 22,
+      "criterion": "lossy-terminal"
+    },
+    {
+      "name": "hiddenSubstitution",
+      "code": 23,
+      "criterion": "terminal-integrity"
+    },
+    {
+      "name": "visibleSubstitution",
+      "code": 24,
+      "criterion": "terminal-integrity"
+    },
+    {
+      "name": "closedChannel",
+      "code": 25,
+      "criterion": "terminal-delivery"
+    },
+    {
+      "name": "abandonedStream",
+      "code": 26,
+      "criterion": "terminal-delivery"
+    },
+    {
+      "name": "staleStream",
+      "code": 27,
+      "criterion": "terminal-delivery"
+    },
+    {
+      "name": "staleApply",
+      "code": 28,
+      "criterion": "terminal-delivery"
+    }
+  ],
+  "ports": []
+}

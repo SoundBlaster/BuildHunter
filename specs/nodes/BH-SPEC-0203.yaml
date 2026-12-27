@@ -1,0 +1,57 @@
+id: BH-SPEC-0203
+title: Scoped filesystem access and link policy
+kind: spec
+created_at: '2026-12-26T04:30:00Z'
+updated_at: '2026-12-26T04:30:00Z'
+status: outlined
+refines:
+- BH-SPEC-0202
+depends_on: []
+allowed_paths:
+- specs/nodes/BH-SPEC-0203.yaml
+specification:
+  origin: scanner_slice
+  boundary: buildhunter.current.scan
+  owner: SharedRuntime/Scanner/Traversal
+  review:
+    scoped_acquisition:
+      source:
+      - src/lib.rs::scan_with_candidate_access
+      - src/lib.rs::entry_metadata
+      - src/measurement.rs::prepare_files
+      - src/measurement.rs::measure
+      - src/materialization.rs::describe_error_with
+      tests:
+      - app::scoped_access_tests::custom_access_serves_worker_and_coordinator_measurements_and_releases_before_finished
+      - app::scoped_access_tests::custom_access_failure_cannot_be_repaired_by_readable_native_paths
+      - app::materialization::scoped_errors_never_probe_or_relabel_a_replaced_native_path
+      - app::resource_tests::scoped_backend_uses_the_same_listing_retention_limits_without_path_fallback
+      - app::scoped_access_tests::scoped_file_slots_replaced_by_a_link_and_directory_are_reported_once_without_bytes
+      review: Spy tests cover access routing, release, errno preservation and type replacement. The spy
+        uses std internally. This does not certify an OS sandbox.
+    symlink_scope:
+      source:
+      - src/lib.rs::visit_file
+      - src/lib.rs::marker_is_file
+      - src/lib.rs::observe_legacy_marker
+      - src/client_scan.rs::observe_marker
+      tests:
+      - app::tests::selected_symlink_roots_never_follow_file_directory_or_dangling_targets
+      - app::client_scan_tests::symlink_candidates_are_reported_without_following_or_measuring_targets
+      - app::tests::symlinked_markers_count_when_they_resolve_to_files
+      - app::tests::listing_marker_observer_preserves_links_errors_and_policy_disabled_mode
+      - cli::test_symlink_candidate_has_unknown_size_and_keeps_the_link_path
+      review: Verified terminal links and legacy marker exception separately. Live path replacement between
+        checks remains possible.
+acceptance:
+- '[scoped_acquisition] MUST Experimental scan_with_candidate_access uses one explicit ScanAccess for
+  admission, worker listings/measurements and coordinator fallback through join. Scoped failures never
+  retry through native paths or pathname bulk metadata; scoped error decoration never probes a native
+  pathname and preserves backend errno/kind/message rather than diagnosing a replacement object; cached
+  result/error precedence stays unchanged. File slots changed to links or directories produce a change
+  notice instead of counting target/link bytes. Default CLI/GUI entrypoints retain standard acquisition
+  and policy.'
+- '[symlink_scope] MUST Traversal and measurement do not follow symbolic links. The catalog observer may
+  request a terminal unmeasured symlink finding. The separately retained legacy numeric policy still uses
+  fs::metadata to resolve recognized symlinked marker files; it is not the catalog marker policy or a
+  universal no-follow guarantee.'
