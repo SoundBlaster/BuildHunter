@@ -1,5 +1,28 @@
 # BuildHunter — architecture and specification progress
 
+## Website handoff to Blog — 2026-12-27
+
+Base `4aec64d168d2e346c9cdc97ac3ed0ec3d14e7997`. [Blog at 96c9e4090](https://github.com/SoundBlaster/Blog/tree/96c9e40902b59f2013bb58517850af5e21fc935e)
+renders all three routes, both languages, the legacy icon URL and the license.
+[Publication run](https://github.com/SoundBlaster/Blog/actions/runs/52126119144)
+finished successfully. The three staging pages and both legacy image URLs
+returned HTTP 200. The live site under `/buildhunter/` and the staging tree
+under `/new-blog/buildhunter/` have separate publication paths.
+
+Retire the draft `buildhunter.delivery.website` provider, its map and the
+`destination` and `publication` claims from the current inventory. Their
+`remote_write` and `public_read` effects belonged to the removed workflow.
+The superseded workflow, source evidence and HC/HCS are preserved in the
+base revision. The previous upload and digest checks are historical.
+Blog owns the static site outside this package. The application, its public
+URLs and the separate `buildhunter.delivery.ci` gate keep their existing roles.
+
+Hypercode (SHA-256 `44ce61494b3a88af849db10ebd7914638a8aa36427a98b2a9e336353dffe3cef`)
+parsed `specs/hypercode/ci.hc` and validated it with `--hcs specs/hypercode/ci.hcs`.
+SpecPM 0.2.0 via `make specpm-validate` reported zero errors and four baseline
+warnings. These checks cover the remaining local boundary. Production cutover
+belongs to the domain migration.
+
 ## MCP Swift SDK 1.0.0 through Screener — 2026-12-27
 
 Base `800d6a139e96449611758bc0bcb8cdf6751a7377`. [Screener #25](https://github.com/SoundBlaster/Screener/pull/25)

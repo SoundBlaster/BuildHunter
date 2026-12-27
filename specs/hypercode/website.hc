@@ -1,4 +1,0 @@
-WebsiteDelivery
-  Trigger
-  FTPSUpload
-  PublicVerification
