@@ -16,9 +16,11 @@ Each of its original 24 conditions lives in one place. The projected parent
 keeps the registry and hand-edited review for the two shared conditions.
 Sync checks exact imported wording against the owned criteria before writing.
 Its eight slices preserve the draft contract and carry their own reviews.
-Follow the aliases to 0202 and the Git proposal to 0208. At this snapshot
-there are 27 nodes and 145 criteria. Counts in the initial pilot below
-describe the pre-split snapshot.
+Follow the aliases to 0202 and the Git proposal to 0208.
+The [terminal delivery trial](speclink/terminal/README.md) adds one recovered
+bridge refinement, bringing the graph to 28 nodes and 148 criteria. Its three
+criteria narrow the bridge and generation claims without duplicating the SpecPM
+projection. The initial counts below describe the pre-split snapshot.
 
 ## What crossed the boundary
 

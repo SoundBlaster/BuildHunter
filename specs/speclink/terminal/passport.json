@@ -1,0 +1,133 @@
+{
+  "artifact_kind": "feature_passport",
+  "schema_version": 1,
+  "metadata": {
+    "passport_id": "fp.buildhunter.bridge.terminal",
+    "feature_id": "feature.buildhunter.bridge.terminal",
+    "version": "0.1.0",
+    "status": "draft",
+    "issuer": "buildhunter",
+    "title": "Deliver the selected terminal result to one scan report"
+  },
+  "spec": {
+    "intent": {
+      "summary": "Detect a replaced Swift bridge terminal result even when a prior warning masks it in the model.",
+      "acceptance_criteria": [
+        {
+          "id": "lossy-terminal",
+          "text": "A lossy discovery warning changes Rust status 0 or 4 into failed. Offer that value once and apply it to the active scanning report as incomplete. With an exact path, preserve completed and completedWithChanges respectively."
+        },
+        {
+          "id": "terminal-integrity",
+          "text": "Detect a different terminal argument independently of the window phase, preserving the original warning. A substituted completed can mask the difference. A substituted completedWithChanges can report false success."
+        },
+        {
+          "id": "terminal-delivery",
+          "text": "Distinguish a rejected send, an accepted event discarded before reading, a stale stream and rejection inside apply. Only an observed reduction counts as applied. Scope observations to the window, report and generation."
+        }
+      ]
+    },
+    "contract_refs": [
+      {
+        "id": "bridge-terminal",
+        "relation": "implements",
+        "provider": "specgraph",
+        "locator": {
+          "workspace": "buildhunter",
+          "node_id": "BH-SPEC-0182",
+          "scenario_id": "BH-TERMINAL-LOSS",
+          "review_state": "specified",
+          "node_file": "specs/nodes/BH-SPEC-0182.yaml",
+          "spec_sha256": "sha256:d8e51c6fcc8d00f33a8555d46eaff9216aa2b25cefa113f5feea768ed9daab5a",
+          "pointers": [
+            {
+              "id": "lossy-terminal",
+              "pointer": "/acceptance/0",
+              "scenarios": [
+                "BH-TERMINAL-LOSS",
+                "BH-TERMINAL-CLEAN"
+              ]
+            },
+            {
+              "id": "terminal-integrity",
+              "pointer": "/acceptance/1",
+              "scenarios": [
+                "BH-TERMINAL-MASKED",
+                "BH-TERMINAL-VISIBLE"
+              ]
+            },
+            {
+              "id": "terminal-delivery",
+              "pointer": "/acceptance/2",
+              "scenarios": [
+                "BH-TERMINAL-CLOSED",
+                "BH-TERMINAL-DISCARD",
+                "BH-TERMINAL-STALE",
+                "BH-TERMINAL-GUARD"
+              ]
+            }
+          ],
+          "mapping_sha256": "sha256:b8c4ac8c211551a3d8aa4da591f1ac7b653b36dd36229c7442baa4fe72c2fd64"
+        }
+      }
+    ],
+    "implementation": {
+      "repositories": [
+        {
+          "name": "buildhunter"
+        }
+      ],
+      "elements": [
+        {
+          "id": "terminal-delivery",
+          "role": "policy",
+          "anchors": [
+            {
+              "repository": "buildhunter",
+              "revision": "7a90f57e375afd097ca96a59cb299f02065a3840",
+              "language": "swift",
+              "module": "BuildHunter",
+              "path": "macos/Sources/BuildHunter/Scanning/RustScanEventSource.swift",
+              "symbol": "RustScanBridgeContext.finish(status:)"
+            }
+          ]
+        }
+      ],
+      "bindings": [
+        {
+          "id": "deliver-terminal",
+          "contract_ref_ids": [
+            "bridge-terminal"
+          ],
+          "acceptance_criteria_ids": [
+            "lossy-terminal",
+            "terminal-integrity",
+            "terminal-delivery"
+          ],
+          "element_ids": [
+            "terminal-delivery"
+          ]
+        }
+      ]
+    },
+    "evidence": {
+      "required_level": "L2",
+      "probes": [
+        {
+          "id": "buildhunter.terminal.send",
+          "event": "fp.feature.code_path.executed",
+          "level": "L2",
+          "required": false,
+          "element_ids": [
+            "terminal-delivery"
+          ]
+        }
+      ]
+    },
+    "privacy": {
+      "pii_allowed": false,
+      "retention_days": 1,
+      "raw_payload_storage": false
+    }
+  }
+}
