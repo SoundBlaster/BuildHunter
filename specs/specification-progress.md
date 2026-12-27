@@ -3,7 +3,7 @@
 ## MCP Swift SDK 1.0.0 through Screener — 2026-12-27
 
 Base `800d6a139e96449611758bc0bcb8cdf6751a7377`. [Screener #25](https://github.com/SoundBlaster/Screener/pull/25)
-supplies revision `622e0cc312bf0a43e9332592b72d90139ed456fc`. Xcode resolves
+supplies revision `c09fb293b5168f1d1926a60d28c8990b45e48a2b`. Xcode resolves
 `swift-sdk` at `b91d1f08f156dafb5028e59f652b02a2ead029fa` (1.0.0).
 The transport and tool migration belongs to the host tool in Screener.
 BuildHunter consumes only ScreenerKit and ScreenerCore for tracing.
@@ -24,9 +24,9 @@ reported zero errors and the four baseline registry warnings.
 Input SHA-256 at validation time
 
 ```text
-7a0cb54868ec486e07d4d60b013a1029e7f88de60fcaf4b0342056c9de7ee414  macos/project.yml
-9307e3a480e1823b253356cc094a37e9adcd49c4853b6325dd2e147a649de8b3  macos/BuildHunter.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
-6425f993bcbd5168212ea46b51377a2b7bb923d65d5bc113157521a3f0691fd9  macos/BuildHunter.xcodeproj/project.pbxproj
+ad94d07ab01176ef4819b01694bd0499644cc0b2a3fdc3707597dad5ae4bb537  macos/project.yml
+bc8b7fbe0e132b18d872052511445d9e5bed5943996124f6f6f8bfdd6e8adef4  macos/BuildHunter.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+a1fbf6a7091a020ddd00e9283d1de7a0c1efb7988041e23647f9ad851c55c386  macos/BuildHunter.xcodeproj/project.pbxproj
 f4bf0580c5bd7c04acada5313084e87ded9fb5d443be77afff0174eedc06c59e  specs/hypercode/current.hc
 5a18b5978d57ad4e50447c923411ce875d8dad2184057c3b37552aad52244edf  specs/hypercode/current.hcs
 bc3acb341000361d0eb2836fd4740e93575b02e15d33235de8f1a4708b8267b9  specs/hypercode/target.hc
