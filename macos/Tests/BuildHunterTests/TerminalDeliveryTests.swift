@@ -29,7 +29,7 @@ private enum Outcome: UInt32, Sendable {
     }
 
     init(_ event: ScanEvent) {
-        if case .finished(_, let result) = event { self.init(result) }
+        if let result = event.terminalResult { self.init(result) }
         else { self = .nonTerminal }
     }
 }
