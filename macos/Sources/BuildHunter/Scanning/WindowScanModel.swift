@@ -136,7 +136,19 @@ final class WindowScanModel {
         }
     }
 
+#if DEBUG
+    // Observe the reducer independently of the producer. A stream can close or
+    // filter a stale generation without ever reaching this boundary.
+    @ObservationIgnored var terminalInput: ((UInt64, ScanTerminalResult) -> Void)?
+    @ObservationIgnored var terminalApplied: ((ScanPhase) -> Void)?
+#endif
+
     func apply(_ event: ScanEvent) {
+#if DEBUG
+        if case .finished(let generation, let result) = event {
+            terminalInput?(generation, result)
+        }
+#endif
         guard event.generation == generation, phase == .scanning else { return }
         switch event {
         case .catalog(_, let metadata, let rootPathIsExact):
@@ -197,6 +209,9 @@ final class WindowScanModel {
                 phase = .incomplete
                 markMeasuringRowsPartial()
             }
+#if DEBUG
+            terminalApplied?(phase)
+#endif
         }
     }
 

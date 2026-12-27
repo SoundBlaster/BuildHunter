@@ -178,18 +178,11 @@ struct MigrationParityTests {
 
     @Test("Lossy path decoding warns and prevents GUI success")
     func invalidUTF8Baseline() async throws {
-        let bytes = try corpus().invalidPathBytes
+        let bytes = try invalidPathFixture()
         let channel = ScanEventChannel(capacity: 8)
         let stream = channel.makeStream(onClose: {})
         let context = bridge(channel)
-        bytes.withUnsafeBufferPointer { buffer in
-            var event = BHScanEvent()
-            event.event_type = 1
-            event.artifact_id = 1
-            event.path = buffer.baseAddress
-            event.path_len = buffer.count
-            withUnsafePointer(to: &event, context.handle)
-        }
+        Self.discover(bytes, in: context)
         context.finish(status: 0)
         var paths: [String] = []
         var warnings = 0
@@ -205,6 +198,19 @@ struct MigrationParityTests {
         #expect(paths == [String(decoding: bytes, as: UTF8.self)])
         #expect(warnings == 1)
         #expect(terminal == ["failed"])
+    }
+
+    func invalidPathFixture() throws -> [UInt8] { try corpus().invalidPathBytes }
+
+    static func discover(_ bytes: [UInt8], in context: RustScanBridgeContext) {
+        bytes.withUnsafeBufferPointer { buffer in
+            var event = BHScanEvent()
+            event.event_type = 1
+            event.artifact_id = 1
+            event.path = buffer.baseAddress
+            event.path_len = buffer.count
+            withUnsafePointer(to: &event, context.handle)
+        }
     }
 
     private func bridge(_ channel: ScanEventChannel) -> RustScanBridgeContext {

@@ -140,6 +140,7 @@ final class BuildHunterUITests: XCTestCase {
         defer { app.terminate() }
         let scanWindow = app.windows.containing(.button, identifier: "buildhunter.toolbar.openDiagram").firstMatch
         selectMockState("incomplete", in: scanWindow, app: app)
+        expectValue("Scan incomplete · review warnings", of: scanWindow.staticTexts["buildhunter.report.status"])
         let warnings = scanWindow.buttons["buildhunter.report.warnings"]
         XCTAssertTrue(warnings.waitForExistence(timeout: 5))
         warnings.click()

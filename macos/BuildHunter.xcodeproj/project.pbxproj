@@ -15,6 +15,7 @@
 		107385743E7B45B94A033E28 /* TemplateWorkspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02F4835A6B404BD4FA145445 /* TemplateWorkspace.swift */; };
 		122D646DB6D67209C1050792 /* WindowScanModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D7F949A7C221A08BBD76D8A /* WindowScanModel.swift */; };
 		137A8B6AA561FC700FF81B96 /* ArtifactPolicyContext.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6BB1C694C62C93F3693137CA /* ArtifactPolicyContext.swift */; };
+		1667C319F79A4BC9E83D619A /* TerminalDeliveryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3FB8D12A3BF5F1E144D9AD44 /* TerminalDeliveryTests.swift */; };
 		19BD9AB84B77FE4D7DF09CBD /* IsScannableArtifactCandidate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C149EA27D5336E450EAFCB0 /* IsScannableArtifactCandidate.swift */; };
 		1C9920F952809D4378379415 /* ArtifactPolicyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1CFA847B313D1E6A3AC6DB3A /* ArtifactPolicyTests.swift */; };
 		20FE88EFDAB69E1C50173980 /* BuildHunter.icon in Resources */ = {isa = PBXBuildFile; fileRef = DBCD4D4B8EC3A6085A9226B9 /* BuildHunter.icon */; };
@@ -24,6 +25,7 @@
 		2C2BB85873F6A8132A6AB07B /* ArtifactFolderLocation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000051A0A5D27FDC840E45 /* ArtifactFolderLocation.swift */; };
 		2D32AFF98741BF5F6ABE3259 /* IsOuterArtifactRoot.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC611A3C171769286015BD27 /* IsOuterArtifactRoot.swift */; };
 		2D8EF19EF7EDB1CB9BA224B6 /* TemplateJSONEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2465632F9BE6697647F9FB99 /* TemplateJSONEditor.swift */; };
+		2FC10A0D59EAA155D4BB23A3 /* SpecLinkRuntime in Frameworks */ = {isa = PBXBuildFile; productRef = 0DC3BA8C9347537138AC3B57 /* SpecLinkRuntime */; };
 		310D2A43A1804215DE2DB0B5 /* ScreenshotHarness.swift in Sources */ = {isa = PBXBuildFile; fileRef = 387F3C3EAE92787447D29959 /* ScreenshotHarness.swift */; };
 		33F97AD915EA2A1D798C7933 /* SpecificationCore in Frameworks */ = {isa = PBXBuildFile; productRef = CD515261407E62AB7380C8F1 /* SpecificationCore */; };
 		364D3D98CB1DEC7D2FB09C12 /* BuildHunterEntryPoint.swift in Sources */ = {isa = PBXBuildFile; fileRef = D828EC15C373BB62EEF8C583 /* BuildHunterEntryPoint.swift */; };
@@ -117,6 +119,7 @@
 		35762B33C9EBD494437A5FB3 /* ScanReportExportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanReportExportTests.swift; sourceTree = "<group>"; };
 		381870C01854BBCC52E1BD99 /* WindowScanModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowScanModelTests.swift; sourceTree = "<group>"; };
 		387F3C3EAE92787447D29959 /* ScreenshotHarness.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenshotHarness.swift; sourceTree = "<group>"; };
+		3FB8D12A3BF5F1E144D9AD44 /* TerminalDeliveryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalDeliveryTests.swift; sourceTree = "<group>"; };
 		45E10ABD19E97C6EE0360037 /* BuildHunterScreenshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BuildHunterScreenshotTests.swift; sourceTree = "<group>"; };
 		468C96DD92C2663CDF234F16 /* BuildHunter.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = BuildHunter.entitlements; sourceTree = "<group>"; };
 		498B67ECBD9BDEC0A9021CA0 /* ClassifyArtifactRoot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClassifyArtifactRoot.swift; sourceTree = "<group>"; };
@@ -190,6 +193,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				702998E2BB6BC35A666F5102 /* SpecificationCore in Frameworks */,
+				2FC10A0D59EAA155D4BB23A3 /* SpecLinkRuntime in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -334,6 +338,7 @@
 				9DF1B4700243426D331A9592 /* ScanWarningsTests.swift */,
 				65E20EAE29A9A554531B8A41 /* SearchFilterIntegrationTests.swift */,
 				5B057B0645AC397544AEED89 /* SearchFilterSettingsTests.swift */,
+				3FB8D12A3BF5F1E144D9AD44 /* TerminalDeliveryTests.swift */,
 				07FA3D68AF8E0BB87E980826 /* UserTemplateTests.swift */,
 				381870C01854BBCC52E1BD99 /* WindowScanModelTests.swift */,
 			);
@@ -448,6 +453,7 @@
 			name = BuildHunterTests;
 			packageProductDependencies = (
 				3C1F39E00DA07B5F110EE12B /* SpecificationCore */,
+				0DC3BA8C9347537138AC3B57 /* SpecLinkRuntime */,
 			);
 			productName = BuildHunterTests;
 			productReference = 91718F10DAF439B1C6C551A1 /* BuildHunterTests.xctest */;
@@ -523,6 +529,7 @@
 			packageReferences = (
 				2703E9F55B2A7C822A8641A8 /* XCRemoteSwiftPackageReference "NestedA11yIDs" */,
 				FDD4F17641A9030096CD9225 /* XCRemoteSwiftPackageReference "Screener" */,
+				E498855CBF7D8A1074F8ADFA /* XCRemoteSwiftPackageReference "SpecLink" */,
 				0CA4FF173251AD7ACCB8C4A3 /* XCRemoteSwiftPackageReference "SpecificationCore" */,
 			);
 			preferredProjectObjectVersion = 77;
@@ -663,6 +670,7 @@
 				09B87DD084F674EF99C7780D /* ScanWarningsTests.swift in Sources */,
 				39A1C057EC0F4EBA0BB42DDE /* SearchFilterIntegrationTests.swift in Sources */,
 				408B063A95E7BD973C0302C0 /* SearchFilterSettingsTests.swift in Sources */,
+				1667C319F79A4BC9E83D619A /* TerminalDeliveryTests.swift in Sources */,
 				7032F281D0F14B2F677D273C /* UserTemplateTests.swift in Sources */,
 				FE6622C82BA5F37332D67F74 /* WindowScanModelTests.swift in Sources */,
 			);
@@ -1115,6 +1123,14 @@
 				minimumVersion = 1.0.0;
 			};
 		};
+		E498855CBF7D8A1074F8ADFA /* XCRemoteSwiftPackageReference "SpecLink" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/0al-spec/SpecLink.git";
+			requirement = {
+				kind = revision;
+				revision = 7ce0e4d24e087d3f2fce7f9616701b56c6643995;
+			};
+		};
 		FDD4F17641A9030096CD9225 /* XCRemoteSwiftPackageReference "Screener" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/SoundBlaster/Screener.git";
@@ -1126,6 +1142,11 @@
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		0DC3BA8C9347537138AC3B57 /* SpecLinkRuntime */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = E498855CBF7D8A1074F8ADFA /* XCRemoteSwiftPackageReference "SpecLink" */;
+			productName = SpecLinkRuntime;
+		};
 		1A159CC23287F31A46818879 /* ScreenerKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = FDD4F17641A9030096CD9225 /* XCRemoteSwiftPackageReference "Screener" */;
