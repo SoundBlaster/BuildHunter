@@ -1,15 +1,6 @@
 {
-  "originHash" : "1f8bc646de48cd92094856bde706c0941431599510c3c73265b9e295c9441fb2",
+  "originHash" : "d7ef8c10367f8f509d6beb3fb63fe7ce6696048632740e461460560e40375ff1",
   "pins" : [
-    {
-      "identity" : "eventsource",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/mattt/eventsource.git",
-      "state" : {
-        "revision" : "86b5096ac59ab46e66bd1f6377c604bc1dab0bc2",
-        "version" : "1.5.1"
-      }
-    },
     {
       "identity" : "nesteda11yids",
       "kind" : "remoteSourceControl",
@@ -24,7 +15,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/SoundBlaster/Screener.git",
       "state" : {
-        "revision" : "e447751afd8815de0ad1ec50ba2e4ca7c469d68e"
+        "revision" : "622e0cc312bf0a43e9332592b72d90139ed456fc"
       }
     },
     {
@@ -33,6 +24,15 @@
       "location" : "https://github.com/SoundBlaster/SpecificationCore.git",
       "state" : {
         "revision" : "3a672ea9a081853bb0500c96a85243f01e39bcdd"
+      }
+    },
+    {
+      "identity" : "swift-asn1",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/apple/swift-asn1.git",
+      "state" : {
+        "revision" : "298eca20ac3bff311aea140d21ee221f1cc04460",
+        "version" : "1.8.1"
       }
     },
     {
@@ -51,6 +51,15 @@
       "state" : {
         "revision" : "98ef3c98609a1e31b7e157b5b619579001a789d6",
         "version" : "1.7.1"
+      }
+    },
+    {
+      "identity" : "swift-crypto",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/apple/swift-crypto.git",
+      "state" : {
+        "revision" : "df01f95c89b1e93435419ed15ffd51c9d98293db",
+        "version" : "5.4.0"
       }
     },
     {
@@ -76,8 +85,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/modelcontextprotocol/swift-sdk.git",
       "state" : {
-        "revision" : "a0ae212ebf6eab5f754c3129608bc5557637e605",
-        "version" : "0.12.1"
+        "revision" : "b91d1f08f156dafb5028e59f652b02a2ead029fa",
+        "version" : "1.0.0"
       }
     },
     {
@@ -96,6 +105,15 @@
       "state" : {
         "revision" : "869129b7bf4ecc57b97d0193ad29690ca2134750",
         "version" : "1.8.1"
+      }
+    },
+    {
+      "identity" : "yams",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/jpsim/Yams.git",
+      "state" : {
+        "revision" : "ec58c1dfc0eed69642d2a68458449e72edcdcabf",
+        "version" : "6.4.1"
       }
     }
   ],

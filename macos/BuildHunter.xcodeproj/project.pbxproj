@@ -1120,7 +1120,7 @@
 			repositoryURL = "https://github.com/SoundBlaster/Screener.git";
 			requirement = {
 				kind = revision;
-				revision = e447751afd8815de0ad1ec50ba2e4ca7c469d68e;
+				revision = 622e0cc312bf0a43e9332592b72d90139ed456fc;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */

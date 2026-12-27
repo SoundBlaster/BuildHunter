@@ -14,7 +14,7 @@ packages:
   # Pilot: Debug-only animation traces (BUILDHUNTER_SCREENER=1).
   Screener:
     url: https://github.com/SoundBlaster/Screener.git
-    revision: e447751afd8815de0ad1ec50ba2e4ca7c469d68e
+    revision: 622e0cc312bf0a43e9332592b72d90139ed456fc
 targets:
   BuildHunter:
     type: application
