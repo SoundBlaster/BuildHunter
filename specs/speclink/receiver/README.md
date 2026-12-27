@@ -60,7 +60,7 @@ feature-passport resolve-sources specs/speclink/receiver/passport.json --reposit
 spec-index --report-delivery specs/speclink/receiver/passport.json "$plan" "$(cat "$pin")" "$journal"
 ```
 
-Use the public Host from SpecLink #49 for the last command. Run it twice per
+Use the public Host at the pinned SpecLink #49 merge commit for the last command. Run it twice per
 pair with the same unmodified JSONEncoder DeliveryJournal bytes and each
 operation's own pinned plan. Events for the peer can remain unlinked in a
 single-operation review. A missing observation gives no proof of non-delivery.

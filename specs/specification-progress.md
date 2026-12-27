@@ -14,10 +14,20 @@ gate remains open. No recovered contract or owner status changed.
 
 The [draft passport](speclink/receiver/passport.json) resolves all five Swift
 anchors at `549ae268122b477996a28aec2c94d4efc0780113`. The test client now pins SpecLink #49 at `30e5ee8065783e6fe09bc61050af2997061e7f9e`.
+At `5e21dde7589ab2741093b90c3a19221c63aad843` on `4aec64d168d2e346c9cdc97ac3ed0ec3d14e7997`,
+202 Debug unit tests passed. A second invocation used test-without-building
+on the same binary and passed 13 focused tests. The executable, app launcher
+and Debug library matched byte for byte. Each invocation ran 16 two-window
+controls. The merged Host CLI reported 8 consistent, 16 inconsistent and 8
+missing-evidence outcomes per 32 operation plans, with admission unevaluated.
+Both receipts are private. The parent trial was replayed independently at
+`5dcee2c7a5783c594e9302920dbb8d58a58b3555` before the receiver hooks were applied.
+
 The earlier client at `a578bbf681cdd756b0184434e1bcbe5d8dbf6397` ran 202
 unit tests and repeated 13 focused tests without rebuilding. Both passed
 16 pairs with 8 consistent, 16 inconsistent and 8 incomplete plans per run.
-Its archived results belong to the original snapshot. The two windows share
+Its archived results belong to the original snapshot.
+The two windows share
 a journal and have separate operations. One operation's unlinked count can
 include its peer. Admission stays unevaluated. The prior receipt was checked
 with its original result and an isolated #181 snapshot. It is historical for
