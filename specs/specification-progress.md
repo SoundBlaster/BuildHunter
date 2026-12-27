@@ -1,5 +1,28 @@
 # BuildHunter — architecture and specification progress
 
+## [Terminal receiver trial](speclink/receiver/README.md) — 2026-12-27
+
+BH-SPEC-0182 /acceptance/2, `buildhunter.current.bridge#invalid_utf8`,
+`buildhunter.current.bridge#backpressure` and `buildhunter.current.application#generation`
+retain their original scope. The real queue, filtering, deferred terminal and
+reducer hooks stay inside RustSwiftBridge, EventChannel and WindowSession for
+the GUI. The test-only client and local receiver identity table are outside
+the shipped architecture. Both HC maps parsed and their four contexts
+validated. The pinned SpecGraph adapter replayed 28 nodes / 148 criteria.
+The local SpecPM index lacked required capabilities, so the warning baseline
+gate remains open. No recovered contract or owner status changed.
+
+The [draft passport](speclink/receiver/passport.json) resolves all five Swift
+anchors at `549ae268122b477996a28aec2c94d4efc0780113`. The test client now pins SpecLink #49 at `30e5ee8065783e6fe09bc61050af2997061e7f9e`.
+The earlier client at `a578bbf681cdd756b0184434e1bcbe5d8dbf6397` ran 202
+unit tests and repeated 13 focused tests without rebuilding. Both passed
+16 pairs with 8 consistent, 16 inconsistent and 8 incomplete plans per run.
+Its archived results belong to the original snapshot. The two windows share
+a journal and have separate operations. One operation's unlinked count can
+include its peer. Admission stays unevaluated. The prior receipt was checked
+with its original result and an isolated #181 snapshot. It is historical for
+the changed bridge, model and fixtures.
+
 ## [Terminal delivery trial](speclink/terminal/README.md) — 2026-12-27
 
 [0182](nodes/BH-SPEC-0182.yaml) narrows the terminal consequence of
