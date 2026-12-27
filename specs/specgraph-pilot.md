@@ -22,6 +22,8 @@ bridge refinement, bringing the graph to 28 nodes and 148 criteria. Its three
 criteria narrow the bridge and generation claims without duplicating the SpecPM
 projection. The initial counts below describe the pre-split snapshot.
 
+See the [receiver trial](speclink/receiver/README.md) for a separate draft passport and two-window Debug controls under 0182. The graph counts are unchanged.
+
 ## What crossed the boundary
 
 The imported baseline is BuildHunter `800d6a139e96449611758bc0bcb8cdf6751a7377`. All 17 draft

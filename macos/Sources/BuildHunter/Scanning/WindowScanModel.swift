@@ -140,16 +140,25 @@ final class WindowScanModel {
     // Observe the reducer independently of the producer. A stream can close or
     // filter a stale generation without ever reaching this boundary.
     @ObservationIgnored var terminalInput: ((UInt64, ScanTerminalResult) -> Void)?
+    @ObservationIgnored var terminalObserver: (any TerminalObserver)?
+    @ObservationIgnored var beforeDrain: (() async -> Void)?
+    @ObservationIgnored var reconstruct: ((ScanEvent) -> ScanEvent)?
     @ObservationIgnored var terminalApplied: ((ScanPhase) -> Void)?
 #endif
 
     func apply(_ event: ScanEvent) {
 #if DEBUG
-        if case .finished(let generation, let result) = event {
-            terminalInput?(generation, result)
+        let invocation = event.terminalResult.flatMap { result in
+            terminalInput?(event.generation, result)
+            return terminalObserver?.enter(event, receiver: self)
         }
 #endif
-        guard event.generation == generation, phase == .scanning else { return }
+        guard event.generation == generation, phase == .scanning else {
+#if DEBUG
+            invocation?.refuse()
+#endif
+            return
+        }
         switch event {
         case .catalog(_, let metadata, let rootPathIsExact):
             catalogMetadata = metadata
@@ -190,7 +199,8 @@ final class WindowScanModel {
             if value.catalogDigest == catalogMetadata?.digest { profile.ruleProfile = value }
         case .warning(_, let message, let relativePath):
             appendWarning(message, relativePath: relativePath)
-        case .finished(_, let result):
+        case .finished:
+            guard let result = event.terminalResult else { return }
             switch result {
             case .completed:
                 markMeasuringRowsPartial()
@@ -210,6 +220,7 @@ final class WindowScanModel {
                 markMeasuringRowsPartial()
             }
 #if DEBUG
+            invocation?.write()
             terminalApplied?(phase)
 #endif
         }
@@ -259,6 +270,10 @@ final class WindowScanModel {
         let activeGeneration = generation
         let stream = source.events(for: activeGeneration, target: targetURL)
         scanTask = Task { [weak self] in
+#if DEBUG
+            await self?.beforeDrain?()
+            var terminalRead: (any TerminalStamp)?
+#endif
             var terminalResult: ScanTerminalResult?
             var receivedTerminalResult = false
             var eventsSinceRenderCheck = 0
@@ -266,8 +281,19 @@ final class WindowScanModel {
             var lastRenderPause = renderClock.now
             for await event in stream {
                 guard !Task.isCancelled, let self else { return }
-                guard event.generation == activeGeneration else { continue }
-                if case .finished(_, let result) = event {
+#if DEBUG
+                let read = event.terminalResult.flatMap { _ in self.terminalObserver?.read(event) }
+#endif
+                guard event.generation == activeGeneration else {
+#if DEBUG
+                    if let read { self.terminalObserver?.filter(read) }
+#endif
+                    continue
+                }
+                if let result = event.terminalResult {
+#if DEBUG
+                    terminalRead = read
+#endif
                     terminalResult = result
                     receivedTerminalResult = true
                     continue
@@ -293,7 +319,12 @@ final class WindowScanModel {
             guard !Task.isCancelled, let self,
                   self.generation == activeGeneration, self.phase == .scanning else { return }
             if let terminalResult {
+#if DEBUG
+                let terminal = ScanEvent.finished(generation: activeGeneration, result: terminalResult, stamp: terminalRead)
+                self.apply(self.reconstruct?(terminal) ?? terminal)
+#else
                 self.apply(.finished(generation: activeGeneration, result: terminalResult))
+#endif
                 return
             }
             self.appendWarning("Event stream ended before a terminal result.")

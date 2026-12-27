@@ -193,7 +193,7 @@ struct SearchFilterIntegrationTests {
             switch event {
             case .catalog(_, let value, _): catalog = value
             case .discovered(_, let value): artifacts.append(value)
-            case .finished(_, let value): result = value
+            case .finished: result = event.terminalResult
             default: break
             }
         }
@@ -310,8 +310,9 @@ struct SearchFilterIntegrationTests {
         for await event in stream {
             switch event {
             case .discovered(_, let artifact): paths.insert(artifact.relativePath)
-            case .finished(_, .completed): completed = true
-            case .finished(_, let result): Issue.record("Unexpected scanner result: \(result)")
+            case .finished:
+                if case .completed? = event.terminalResult { completed = true }
+                else { Issue.record("Unexpected scanner result: \(String(describing: event.terminalResult))") }
             default: break
             }
         }

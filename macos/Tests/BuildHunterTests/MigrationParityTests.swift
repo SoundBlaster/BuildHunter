@@ -110,7 +110,7 @@ struct MigrationParityTests {
                 #expect(bytes >= growing[id, default: 0])
                 completed[id] = (bytes, partial)
             case .warning(_, let message, _): warnings.append(message)
-            case .finished(_, let result): terminal.append(tag(result))
+            case .finished: terminal.append(tag(try #require(event.terminalResult)))
             case .sizes(_, let batch):
                 for update in batch {
                     let id = update.artifactID
@@ -169,7 +169,7 @@ struct MigrationParityTests {
             context.finish(status: mapping.rustStatus) // must not duplicate Finished
             var results: [String] = []
             for await event in stream {
-                if case .finished(_, let result) = event { results.append(tag(result)) }
+                if let result = event.terminalResult { results.append(tag(result)) }
                 else { Issue.record("Unexpected event for terminal-only fixture") }
             }
             #expect(results == [mapping.gui])
@@ -191,7 +191,7 @@ struct MigrationParityTests {
             switch event {
             case .discovered(_, let artifact): paths.append(artifact.relativePath)
             case .warning: warnings += 1
-            case .finished(_, let result): terminal.append(tag(result))
+            case .finished: terminal.append(tag(try #require(event.terminalResult)))
             default: break
             }
         }

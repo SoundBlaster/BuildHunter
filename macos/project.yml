@@ -7,7 +7,7 @@ options:
 packages:
   SpecLink:
     url: https://github.com/0al-spec/SpecLink.git
-    revision: 7ce0e4d24e087d3f2fce7f9616701b56c6643995
+    revision: 30e5ee8065783e6fe09bc61050af2997061e7f9e
   SpecificationCore:
     url: https://github.com/SoundBlaster/SpecificationCore.git
     revision: 3a672ea9a081853bb0500c96a85243f01e39bcdd
@@ -110,6 +110,8 @@ targets:
     platform: macOS
     sources:
       - path: Tests/BuildHunterTests
+      - path: ../specs/speclink/receiver/passport.json
+        buildPhase: resources
       - path: ../tests/fixtures/migration-parity-v1.json
         buildPhase: resources
     dependencies:

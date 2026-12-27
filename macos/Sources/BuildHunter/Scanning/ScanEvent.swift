@@ -59,6 +59,25 @@ struct SizeUpdate: Sendable {
     let bytes: Int64
 }
 
+#if DEBUG
+/// Opaque test data travelling on the queued terminal and then its deferred read.
+protocol TerminalStamp: Sendable {
+    func discard()
+}
+
+@MainActor
+protocol TerminalObserver: AnyObject {
+    func read(_ event: ScanEvent) -> any TerminalStamp
+    func filter(_ stamp: any TerminalStamp)
+    func enter(_ event: ScanEvent, receiver: WindowScanModel) -> TerminalEffect
+}
+
+struct TerminalEffect {
+    let refuse: () -> Void
+    let write: () -> Void
+}
+#endif
+
 enum ScanEvent: Sendable {
     case catalog(generation: UInt64, metadata: ScanCatalogMetadata, rootPathIsExact: Bool)
     case diagnostic(generation: UInt64, diagnostic: ScanDiagnostic, relativePath: String? = nil)
@@ -69,13 +88,36 @@ enum ScanEvent: Sendable {
     case ruleProfile(generation: UInt64, profile: ScanRuleProfile)
     /// Only an exact decoded path may be offered as an action; never parse it from message text.
     case warning(generation: UInt64, message: String, relativePath: String? = nil)
+#if DEBUG
+    case finished(generation: UInt64, result: ScanTerminalResult, stamp: (any TerminalStamp)? = nil)
+
+    var stamp: (any TerminalStamp)? {
+        if case .finished(_, _, let stamp) = self { return stamp }
+        return nil
+    }
+#else
     case finished(generation: UInt64, result: ScanTerminalResult)
+#endif
+
+    var terminalResult: ScanTerminalResult? {
+#if DEBUG
+        if case .finished(_, let result, _) = self { return result }
+#else
+        if case .finished(_, let result) = self { return result }
+#endif
+        return nil
+    }
 
     var generation: UInt64 {
         switch self {
         case .catalog(let generation, _, _), .diagnostic(let generation, _, _),
              .discovered(let generation, _), .sizes(let generation, _), .completed(let generation, _, _, _),
-             .warning(let generation, _, _), .profile(let generation, _), .ruleProfile(let generation, _), .finished(let generation, _): generation
+             .warning(let generation, _, _), .profile(let generation, _), .ruleProfile(let generation, _): generation
+#if DEBUG
+        case .finished(let generation, _, _): generation
+#else
+        case .finished(let generation, _): generation
+#endif
         }
     }
 }

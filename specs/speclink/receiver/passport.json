@@ -1,0 +1,247 @@
+{
+  "artifact_kind": "feature_passport",
+  "schema_version": 1,
+  "metadata": {
+    "passport_id": "fp.buildhunter.terminal.receiver",
+    "feature_id": "feature.buildhunter.terminal.receiver",
+    "version": "0.1.0",
+    "status": "draft",
+    "issuer": "buildhunter",
+    "title": "Reduce the bridge terminal in its intended BuildHunter report"
+  },
+  "spec": {
+    "intent": {
+      "summary": "Follow one terminal decision through the scan event channel to the report that applies it, even when a warning masks a substituted success.",
+      "acceptance_criteria": [
+        {
+          "id": "active-report-write",
+          "text": "For one terminal accepted for an active scanning report, preserve its projected result across send, read and reducer entry. Record exactly one reduction in the intended window, report and generation. A stale input must leave the replacement report scanning so its current terminal can still be applied."
+        }
+      ]
+    },
+    "implementation": {
+      "repositories": [
+        {
+          "name": "buildhunter"
+        }
+      ],
+      "elements": [
+        {
+          "id": "terminal-decision",
+          "role": "decision",
+          "anchors": [
+            {
+              "language": "swift",
+              "module": "BuildHunter",
+              "path": "macos/Sources/BuildHunter/Scanning/RustScanEventSource.swift",
+              "repository": "buildhunter",
+              "revision": "549ae268122b477996a28aec2c94d4efc0780113",
+              "symbol": "RustScanBridgeContext.finish(status:)"
+            }
+          ]
+        },
+        {
+          "id": "terminal-send",
+          "role": "send",
+          "anchors": [
+            {
+              "language": "swift",
+              "module": "BuildHunter",
+              "path": "macos/Sources/BuildHunter/Scanning/RustScanEventSource.swift",
+              "repository": "buildhunter",
+              "revision": "549ae268122b477996a28aec2c94d4efc0780113",
+              "symbol": "ScanEventChannel.send(_:)"
+            }
+          ],
+          "uses": [
+            {
+              "element_id": "terminal-decision",
+              "relation": "consumes"
+            }
+          ]
+        },
+        {
+          "id": "terminal-read",
+          "role": "read",
+          "anchors": [
+            {
+              "language": "swift",
+              "module": "BuildHunter",
+              "path": "macos/Sources/BuildHunter/Scanning/WindowScanModel.swift",
+              "repository": "buildhunter",
+              "revision": "549ae268122b477996a28aec2c94d4efc0780113",
+              "symbol": "WindowScanModel.beginScan()"
+            }
+          ],
+          "uses": [
+            {
+              "element_id": "terminal-send",
+              "relation": "consumes"
+            }
+          ]
+        },
+        {
+          "id": "terminal-entry",
+          "role": "entry",
+          "anchors": [
+            {
+              "language": "swift",
+              "module": "BuildHunter",
+              "path": "macos/Sources/BuildHunter/Scanning/WindowScanModel.swift",
+              "repository": "buildhunter",
+              "revision": "549ae268122b477996a28aec2c94d4efc0780113",
+              "symbol": "WindowScanModel.apply(_:)"
+            }
+          ],
+          "uses": [
+            {
+              "element_id": "terminal-read",
+              "relation": "consumes"
+            }
+          ]
+        },
+        {
+          "id": "terminal-effect",
+          "role": "effect",
+          "anchors": [
+            {
+              "language": "swift",
+              "module": "BuildHunter",
+              "path": "macos/Sources/BuildHunter/Scanning/WindowScanModel.swift",
+              "repository": "buildhunter",
+              "revision": "549ae268122b477996a28aec2c94d4efc0780113",
+              "symbol": "WindowScanModel.apply(_:)"
+            }
+          ],
+          "uses": [
+            {
+              "element_id": "terminal-entry",
+              "relation": "consumes"
+            }
+          ]
+        }
+      ],
+      "bindings": [
+        {
+          "id": "terminal-write",
+          "acceptance_criteria_ids": [
+            "active-report-write"
+          ],
+          "element_ids": [
+            "terminal-decision",
+            "terminal-send",
+            "terminal-read",
+            "terminal-entry",
+            "terminal-effect"
+          ]
+        }
+      ]
+    },
+    "evidence": {
+      "required_level": "L6",
+      "probes": [
+        {
+          "attributes": [
+            "job",
+            "choice",
+            "code"
+          ],
+          "element_ids": [
+            "terminal-decision"
+          ],
+          "event": "fp.feature.code_path.executed",
+          "id": "bh.terminal.decision",
+          "level": "L6",
+          "required": true,
+          "required_runtime_fields": [
+            "operation_id",
+            "invocation_id"
+          ]
+        },
+        {
+          "attributes": [
+            "argument",
+            "dispatch",
+            "address",
+            "generation",
+            "accepted",
+            "code"
+          ],
+          "element_ids": [
+            "terminal-send"
+          ],
+          "event": "fp.feature.code_path.executed",
+          "id": "bh.terminal.send",
+          "level": "L6",
+          "required": true,
+          "required_runtime_fields": [
+            "operation_id",
+            "invocation_id"
+          ]
+        },
+        {
+          "attributes": [
+            "dispatch",
+            "address",
+            "generation",
+            "read",
+            "code",
+            "discard",
+            "filter"
+          ],
+          "element_ids": [
+            "terminal-read"
+          ],
+          "event": "fp.feature.code_path.executed",
+          "id": "bh.terminal.read",
+          "level": "L6",
+          "required": true,
+          "required_runtime_fields": [
+            "operation_id",
+            "invocation_id"
+          ]
+        },
+        {
+          "attributes": [
+            "read",
+            "receiver",
+            "code"
+          ],
+          "element_ids": [
+            "terminal-entry"
+          ],
+          "event": "fp.feature.code_path.executed",
+          "id": "bh.terminal.entry",
+          "level": "L6",
+          "required": true,
+          "required_runtime_fields": [
+            "operation_id",
+            "invocation_id"
+          ]
+        },
+        {
+          "attributes": [
+            "write",
+            "refusal"
+          ],
+          "element_ids": [
+            "terminal-effect"
+          ],
+          "event": "fp.feature.code_path.executed",
+          "id": "bh.terminal.effect",
+          "level": "L6",
+          "required": true,
+          "required_runtime_fields": [
+            "operation_id",
+            "invocation_id"
+          ]
+        }
+      ]
+    },
+    "privacy": {
+      "pii_allowed": false,
+      "retention_days": 1,
+      "raw_payload_storage": false
+    }
+  }
+}

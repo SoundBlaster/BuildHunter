@@ -180,6 +180,10 @@ final class ScanEventChannel: @unchecked Sendable {
         events = Array(repeating: nil, count: capacity)
     }
 
+#if DEBUG
+    var hasWaitingReader: Bool { condition.withLock { waiter != nil } }
+#endif
+
     var bufferedCount: Int { condition.withLock { occupiedCount } }
 
     /// Test probe: counts payloads retained by backing storage, including delivered events.
@@ -225,6 +229,9 @@ final class ScanEventChannel: @unchecked Sendable {
     func close() {
         condition.lock()
         closed = true
+#if DEBUG
+        let discarded = events.compactMap { $0?.stamp }
+#endif
         for index in events.indices { events[index] = nil }
         head = 0
         occupiedCount = 0
@@ -233,6 +240,9 @@ final class ScanEventChannel: @unchecked Sendable {
         condition.broadcast()
         condition.unlock()
         waiter?.resume(returning: nil)
+#if DEBUG
+        for stamp in discarded { stamp.discard() }
+#endif
     }
 
     func next() async -> ScanEvent? {

@@ -472,7 +472,7 @@ struct WindowScanModelTests {
             switch event {
             case .discovered(_, let artifact): artifacts.append(artifact)
             case .profile(_, let sample): profiles.append(sample)
-            case .finished(_, let result): terminal = result
+            case .finished: terminal = event.terminalResult
             default: break
             }
         }
@@ -503,7 +503,7 @@ struct WindowScanModelTests {
         for await event in stream {
             switch event {
             case .discovered(_, let artifact): discoveredPath = artifact.relativePath
-            case .finished(_, let result): terminal = result
+            case .finished: terminal = event.terminalResult
             default: break
             }
         }

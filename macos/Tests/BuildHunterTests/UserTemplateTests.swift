@@ -186,7 +186,7 @@ struct UserTemplateTests {
                 metadata = value
                 try Data("{".utf8).write(to: file, options: .atomic)
             case .discovered(_, let artifact): paths.append(artifact.relativePath)
-            case .finished(_, let result): terminal = result
+            case .finished: terminal = event.terminalResult
             default: break
             }
         }
@@ -196,7 +196,7 @@ struct UserTemplateTests {
             switch event {
             case .catalog, .discovered: Issue.record("Invalid template must not activate a partial catalog")
             case .warning(_, let message, _): warnings.append(message)
-            case .finished(_, let result): terminal = result
+            case .finished: terminal = event.terminalResult
             default: break
             }
         }
@@ -204,7 +204,7 @@ struct UserTemplateTests {
         if case .failed = terminal {} else { Issue.record("Invalid enabled file must fail the scan") }
         library.setEnabled(false, id: reference.id)
         for await event in source.events(for: 3, target: scanRoot) {
-            if case .finished(_, let result) = event { terminal = result }
+            if let result = event.terminalResult { terminal = result }
         }
         #expect(terminal == .completed)
     }
