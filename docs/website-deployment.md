@@ -1,21 +1,24 @@
-# BuildHunter website deployment
+# BuildHunter website
 
-The static landing, support and privacy pages are in `website/buildhunter/`.
-The deployment workflow runs for changes on `main` or by manual dispatch and
-publishes only to `https://egormerkushev.ru/buildhunter/`.
+Edit the [Blog project](https://github.com/SoundBlaster/Blog/tree/main/Content/Projects/buildhunter)
+and follow its [publication guide](https://github.com/SoundBlaster/Blog#readme).
+The BuildHunter repository no longer uploads website files.
 
-Create a GitHub Actions environment named `FTP` in this repository and set:
+| Edit | Source in Blog |
+| --- | --- |
+| Landing page, header and footer | [BuildHunter.swift](https://github.com/SoundBlaster/Blog/blob/main/Sources/Blog/Projects/BuildHunter.swift) |
+| Support and privacy in English and Russian | `Content/Projects/buildhunter/{support,privacy}.{en,ru}.md` |
+| Styles, language switcher, screenshot and license | `Content/Projects/buildhunter/` |
+| Brand and favicon | `Public/assets/buildhunter.png` |
+| Routes and legacy icon alias | [Project.swift](https://github.com/SoundBlaster/Blog/blob/main/Sources/Blog/Projects/Project.swift) |
 
-- Variables: `FTP_HOST` (the certificate-covered hostname), `FTP_PORT` (`21`),
-  and `FTP_USER`.
-- Secret: `FTP_PASSWORD`.
+[Blog CI](https://github.com/SoundBlaster/Blog/actions/workflows/blog.yml) generates the site.
+Check the [landing page](https://egormerkushev.ru/new-blog/buildhunter/), [support](https://egormerkushev.ru/new-blog/buildhunter/support/)
+and [privacy policy](https://egormerkushev.ru/new-blog/buildhunter/privacy/) in staging. The project generator also
+emits `/buildhunter/assets/icon.png` from the shared icon for existing links.
 
-The target directory is fixed in the workflow to
-`/www/egormerkushev.ru/buildhunter`; it must already exist and be accessible to
-the configured FTP user. Deployment uses
-FTPS with certificate verification, does not delete remote files, and verifies
-published file hashes. It does not modify the Dreams website or its settings.
-
-The stylesheet URL includes the first 12 hexadecimal characters of the SHA-256
-of `website/buildhunter/style.css`. When the stylesheet changes, update this
-version on all three pages so browsers fetch the new file despite hosting caches.
+Keep the public [app page](https://egormerkushev.ru/buildhunter/), [support](https://egormerkushev.ru/buildhunter/support/) and
+[privacy](https://egormerkushev.ru/buildhunter/privacy/) URLs stable during the domain migration.
+The Blog workflow currently publishes to `/new-blog/`. Moving the production
+root is a separate hosting operation. Retiring the old workflow leaves the
+last published files in place.
