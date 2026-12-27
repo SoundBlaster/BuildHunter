@@ -423,6 +423,24 @@ split; Screener session `0289F60C-6897-4639-BDF5-8EC5636585F8` recorded descent
 and return. This observation does not establish behavior for all reports or the
 signed Store build.
 
+## Website app icon — 2026-12-27
+
+The landing, support and privacy pages use the macOS 1.0.2 (21) icon for
+the brand image and favicon. Both references use the PNG SHA-256 prefix
+`8eb6e4d2e968` to refresh cached images. For draft `buildhunter.delivery.website`,
+`constraints.destination`, `constraints.publication`, `effects.remote_write` and
+`effects.public_read` retain their meaning. Only the static content changed.
+The Trigger, FTPSUpload and PublicVerification roles, hosting path, TLS checks
+and digest comparison stay the same. The existing website HC/HCS bindings
+still cover the workflow.
+
+At `33b835c32a`, all six HTML references matched the icon digest.
+Hypercode (SHA-256 `44ce61494b3a88af849db10ebd7914638a8aa36427a98b2a9e336353dffe3cef`)
+passed `parse specs/hypercode/website.hc` and `validate specs/hypercode/website.hc
+--hcs specs/hypercode/website.hcs`. SpecPM 0.2.0 via `make specpm-validate`
+reported zero errors and four baseline warnings. These local checks cover
+the source. Publication requires a fresh comparison with the hosted files.
+
 ## Website stylesheet caching — 2026-11-09
 
 The landing, privacy and support pages reference a content-versioned stylesheet
